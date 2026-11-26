@@ -2,12 +2,12 @@ package com.godam.tm
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import com.godam.tm.demo.DemoData
 import com.godam.tm.domain.*
 
 @Composable
-internal fun DeparturePane(model: SkeletonModel, row: Schedule?, apply: (TravelEstimate) -> Unit) {
+internal fun DeparturePane(model: SkeletonModel, row: Schedule?, minutes: String, editMinutes: (String) -> Unit,
+    apply: (TravelEstimate) -> Unit) {
     val online by remember(model) { model.app.network.changes() }.collectAsState(model.app.network.online())
     val route = row?.departure?.route ?: DemoData.route
     Text("출발 시각 계산", style = MaterialTheme.typography.titleLarge)
@@ -23,8 +23,7 @@ internal fun DeparturePane(model: SkeletonModel, row: Schedule?, apply: (TravelE
         }
         null -> Unit
     }
-    var minutes by rememberSaveable { mutableStateOf("") }
-    OutlinedTextField(minutes, { minutes = it }, label = { Text("직접 입력 (분)") }, singleLine = true)
+    OutlinedTextField(minutes, editMinutes, label = { Text("직접 입력 (분)") }, singleLine = true)
     val value = minutes.toIntOrNull()?.takeIf { it > 0 }
     OutlinedButton({ value?.let { apply(TravelEstimate(it.toLong()*60)) } }, enabled = value != null) { Text("직접 입력 적용") }
 }

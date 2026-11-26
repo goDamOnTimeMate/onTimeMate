@@ -8,6 +8,18 @@ import org.junit.Test
 class SkeletonSmokeTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
     private fun tap(label: String) = ui.onNodeWithText(label).performClick()
+    @Test fun cancellingPresetAndCalculationRetainsTheScheduleForm() {
+        tap("등록"); tap("확인")
+        ui.onNodeWithText("일정 이름").performTextInput("팀 회의")
+        tap("자주 쓰는 항목"); tap("취소")
+        ui.onNodeWithText("팀 회의").assertExists()
+        tap("출발 시각 계산")
+        ui.onNodeWithText("직접 입력 (분)").performTextInput("45")
+        tap("마이"); tap("취소")
+        ui.onNodeWithText("45").assertExists()
+        tap("직접 입력 적용")
+        ui.onNodeWithText("팀 회의").assertExists()
+    }
     @Test fun regionFailureKeepsDepartureAndCanRecover() {
         tap("마이")
         tap("준비물 조회 실패 재현")

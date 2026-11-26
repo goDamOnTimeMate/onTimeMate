@@ -17,6 +17,7 @@ class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : Vie
     var items by mutableStateOf(PreparationData()); private set
     var tasks by mutableStateOf(emptyList<TaskItem>()); private set
     var draft by mutableStateOf(""); private set
+    var presets by mutableStateOf(emptyList<DepartureFavorite>()); private set
     var notice by mutableStateOf(""); private set
     var busy by mutableStateOf(false); private set
     var preparationError by mutableStateOf(false); private set
@@ -31,6 +32,7 @@ class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : Vie
                 rows = app.schedules.load()
                 tasks = app.tasks.load()
                 draft = app.drafts.load()
+                presets = app.favorites.load()
                 try {
                     items = app.preparations.load()
                     preparationError = false

@@ -17,7 +17,9 @@ class DemoGraph(val clock: Clock = DemoData.clock, val scenario: DemoScenario = 
     val source = FakeTravel()
     val cache = MemoryCache()
     val delivery = RecordingDelivery()
-    val app = AppContainer(rows, preparations, tasks, MemoryDraft(), MemoryPreferences(), MemoryFavorites(),
+    private val templates = if (scenario == DemoScenario.EMPTY) emptyList() else
+        listOf(requireNotNull(FavoriteTemplates.from(DemoData.schedule, true)).copy(id = "f1"))
+    val app = AppContainer(rows, preparations, tasks, MemoryDraft(), MemoryPreferences(), MemoryFavorites(templates),
         source, source, source, source, cache, MemoryAlarms(), delivery, clock)
     init {
         when (scenario) {

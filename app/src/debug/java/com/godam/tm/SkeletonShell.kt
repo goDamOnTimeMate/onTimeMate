@@ -11,12 +11,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.godam.tm.demo.DemoData
 import com.godam.tm.domain.*
 import java.time.LocalDate
 
 private enum class Page { HOME, CALENDAR, CHECKS, MY, DETAIL, EDIT, CALC, DRAFT }
-private val tabs = listOf(Page.HOME to "홈", Page.CALENDAR to "달력", Page.CHECKS to "할 일", Page.MY to "마이")
+private val tabs = listOf(Page.HOME to "홈", Page.CALENDAR to "캘린더", Page.CHECKS to "할 일", Page.MY to "마이")
 
 @Composable
 internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: () -> Unit, exit: () -> Unit) {
@@ -33,6 +32,7 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
     var cached by rememberSaveable { mutableStateOf(false) }
     var fetched by rememberSaveable { mutableStateOf<Long?>(null) }
     var draft by rememberSaveable { mutableStateOf("") }
+    var manualMinutes by rememberSaveable { mutableStateOf("") }
     var dialog by rememberSaveable { mutableStateOf("") }
     var target by rememberSaveable { mutableStateOf(Page.HOME) }
     var pendingAdd by rememberSaveable { mutableStateOf(false) }
@@ -73,12 +73,14 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
         val protectedPage = interruptedPage ?: page
         val dirtyEditor = (protectedPage == Page.EDIT || protectedPage == Page.CALC && calcReturn == Page.EDIT) &&
             (title != initialTitle || seconds != null)
-        if (dirtyEditor && to != Page.EDIT || protectedPage == Page.DRAFT && draft != model.draft) {
+        val dirtyCalculation = protectedPage == Page.CALC && manualMinutes.isNotEmpty()
+        if (dirtyEditor && to != Page.EDIT || dirtyCalculation || protectedPage == Page.DRAFT && draft != model.draft) {
             target = to; pendingAdd = add; dialog = "discard"
         } else navigate(to, add)
     }
     fun calculation(from: Page) {
         calcReturn = from
+        manualMinutes = ""
         model.cancelLookup()
         page = Page.CALC
     }
@@ -91,7 +93,7 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
                 detailDay = interruptedDay
                 interruptedPage = null
             }
-            page == Page.CALC -> navigate(calcReturn)
+            page == Page.CALC -> request(calcReturn)
             page != tab -> request(tab)
             tab != Page.HOME -> request(Page.HOME)
             SystemClock.elapsedRealtime() - lastBack < 2000 -> exit()
@@ -139,7 +141,7 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
                         val estimate = seconds?.let { TravelEstimate(it, fetched?.let(java.time.Instant::ofEpochMilli), cached) }
                         model.save(selected, title, estimate, date) { navigate(Page.CALENDAR) }
                     }
-                    Page.CALC -> DeparturePane(model, row) { estimate ->
+                    Page.CALC -> DeparturePane(model, row, manualMinutes, { manualMinutes = it }) { estimate ->
                         if (calcReturn == Page.EDIT) {
                             seconds = estimate.seconds; cached = estimate.fromCache; fetched = estimate.fetchedAt?.toEpochMilli()
                         } else if (row != null) model.applyEstimate(row,estimate)
@@ -158,7 +160,7 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
     if (dialog.isNotEmpty()) {
         val message = when(dialog) {
             "quick" -> "선택한 날짜에 일정 등록"
-            "preset" -> "자주 쓰는 항목 · 모바일 강의"
+            "preset" -> model.presets.firstOrNull()?.let { "자주 쓰는 항목 · ${it.name}" } ?: "저장된 항목이 없습니다."
             "permission" -> "모의 알림 권한 변경"
             "delete" -> "이 일정 전체를 삭제할까요?"
             else -> "변경 내용을 버릴까요?"
@@ -169,7 +171,10 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
                 dialog = ""
                 when(action) {
                     "quick" -> page = Page.EDIT
-                    "preset" -> { title = DemoData.schedule.title; seconds = 1800; fetched = null; cached = false }
+                    "preset" -> model.presets.firstOrNull()?.let {
+                        title = it.schedule?.title ?: title
+                        seconds = null; fetched = null; cached = false
+                    }
                     "permission" -> model.permission(!model.demo.delivery.permission.allowed)
                     "delete" -> { selected?.let(model::remove); navigate(tab) }
                     "discard" -> navigate(target,pendingAdd)

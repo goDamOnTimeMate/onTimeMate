@@ -35,8 +35,8 @@ class MemoryCache : EstimateCache {
         entries[route]?.takeIf { it.recent(now) }?.copy(fromCache = true)
     override suspend fun remember(route: RouteQuery, estimate: TravelEstimate) { entries[route] = estimate }
 }
-class MemoryFavorites : FavoriteStore {
-    private val rows = mutableMapOf<String, DepartureFavorite>()
+class MemoryFavorites(initial: List<DepartureFavorite> = emptyList()) : FavoriteStore {
+    private val rows = initial.associateByTo(linkedMapOf()) { it.id }
     override suspend fun load() = rows.values.reversed()
     override suspend fun save(favorite: DepartureFavorite): List<DepartureFavorite> {
         check(favorite.id !in rows)
