@@ -50,3 +50,9 @@ adb shell am start -S -n com.godam.tm.dev/com.godam.tm.MainActivity --es scenari
 
 Android 단독 제출 인정 여부와 자동 경로 재조회 시연 인정 여부는 보류한다. M1의 Fake 결과는 실제 API·OS 알림·자동 전송 시연의 증거에 포함하지 않는다.
 
+## 로컬 검증 기록 · 2026-11-27
+
+구현 커밋 `f3882df`에서 Windows·Android Studio JBR 21.0.10(JVM 대상 17)으로 JVM 테스트 44건을 통과했다. Galaxy A25(SM-A256N, API 36)에서 계측 16건을 통과했다. 계측에는 SQLite v1~v4 각각의 v5 업그레이드, 8개 테이블, 실제 앱과의 패키지 분리, 권한 선언, 공통 HTTP 예제 일치, 체크 상태 공유와 편집 폼 복원이 포함된다.
+
+Debug·Release·Verification·Acceptance 빌드가 성공했다. 네 APK의 DEX를 검사해 DemoGraph가 Debug에만 포함됨을 확인했다. Lint는 오류 0건·경고 9건이다. 화면 재생성은 계측했고 프로세스가 끝나면 인메모리 fixture는 다시 시작한다. 실제 팀원 네 명의 노트북 결과, 타인 PR 리뷰와 호스팅 CI 실행은 로컬 검증 기록에서 별도로 관리한다.
+
