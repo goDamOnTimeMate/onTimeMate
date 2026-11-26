@@ -1,0 +1,29 @@
+package com.godam.tm.demo
+
+import com.godam.tm.domain.*
+
+/** Accessed by the UI dispatcher; tests create a fresh graph per case. */
+class MemorySchedules(
+    initial: List<Schedule> = listOf(DemoData.schedule),
+    private val onDelete: (String) -> Unit = {}
+) : ScheduleStore {
+    private val rows = initial.associateByTo(linkedMapOf()) { it.id }
+    override suspend fun load() = rows.values.sortedWith(compareBy({ it.date }, { it.startMinute }, { it.id }))
+    override suspend fun save(schedule: Schedule, isNew: Boolean): List<Schedule> {
+        check(isNew == (schedule.id !in rows))
+        rows[schedule.id] = schedule
+        return load()
+    }
+    override suspend fun delete(id: String): List<Schedule> {
+        rows.remove(id)
+        onDelete(id)
+        return load()
+    }
+    override suspend fun refresh(original: Schedule, estimate: TravelEstimate): Schedule? {
+        val plan = original.departure ?: return null
+        if (rows[original.id] != original) return null
+        return original.copy(departure = plan.copy(estimate = estimate, refreshOnConnect = false))
+            .also { rows[it.id] = it }
+    }
+}
+
