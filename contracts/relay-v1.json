@@ -1,0 +1,77 @@
+{
+  "places": {
+    "method": "POST",
+    "path": "/v1/places",
+    "request": {
+      "query": "강의동"
+    },
+    "response": {
+      "places": [
+        {
+          "name": "강의동",
+          "address": "테스트 주소",
+          "point": {
+            "lat": 37.58,
+            "lon": 127.01
+          }
+        }
+      ]
+    }
+  },
+  "estimate": {
+    "method": "POST",
+    "path": "/v1/estimate",
+    "request": {
+      "origin": {
+        "lat": 37.57,
+        "lon": 127
+      },
+      "destination": {
+        "lat": 37.58,
+        "lon": 127.01
+      },
+      "mode": "TRANSIT"
+    },
+    "response": {
+      "seconds": 1800
+    }
+  },
+  "failures": [
+    {
+      "status": 400,
+      "body": {
+        "error": "bad_request"
+      }
+    },
+    {
+      "status": 422,
+      "body": {
+        "error": "no_result"
+      }
+    },
+    {
+      "status": 429,
+      "body": {
+        "error": "quota"
+      }
+    },
+    {
+      "status": 429,
+      "body": {
+        "error": "rate_limited"
+      }
+    },
+    {
+      "status": 502,
+      "body": {
+        "error": "provider_unavailable"
+      }
+    },
+    {
+      "status": 503,
+      "body": {
+        "error": "not_configured"
+      }
+    }
+  ]
+}
