@@ -60,6 +60,9 @@ class DepartureStorageTest {
                     val again = requireNotNull(repository.refresh(refreshed, TravelEstimate(810, time.plusSeconds(1))))
                     assertEquals(810L, again.departure?.estimate?.seconds)
                     assertNull(repository.refresh(updated, estimate))
+                    repository.delete(again.id)
+                    assertNull(repository.refresh(again, estimate))
+                    assertTrue(repository.load().isEmpty())
                 }
             }
         } finally {

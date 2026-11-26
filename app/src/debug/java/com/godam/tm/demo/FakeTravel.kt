@@ -29,8 +29,8 @@ class FakeTravel : TravelTimeSource, PlaceSearch, LocationSource, NetworkStatus 
         return if (query.isBlank()) emptyList() else listOf(PlaceMatch(query, "테스트 주소", GeoPoint(37.58,127.01)))
     }
 }
-class MemoryCache : EstimateCache {
-    private val entries = mutableMapOf<RouteQuery,TravelEstimate>()
+class MemoryCache(initial: Map<RouteQuery, TravelEstimate> = emptyMap()) : EstimateCache {
+    private val entries = initial.toMutableMap()
     override suspend fun recent(route: RouteQuery, now: Instant) =
         entries[route]?.takeIf { it.recent(now) }?.copy(fromCache = true)
     override suspend fun remember(route: RouteQuery, estimate: TravelEstimate) { entries[route] = estimate }

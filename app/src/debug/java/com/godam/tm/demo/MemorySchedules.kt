@@ -9,8 +9,21 @@ class MemorySchedules(
 ) : ScheduleStore {
     private val rows = initial.associateByTo(linkedMapOf()) { it.id }
     var failNextSave = false
-    override suspend fun load() = rows.values.sortedWith(compareBy({ it.date }, { it.startMinute }, { it.id }))
+    var failNextRead = false
+    var nextReadDelayMillis = 0L
+    var saveDelayMillis = 0L
+    override suspend fun load(): List<Schedule> {
+        val delay = nextReadDelayMillis
+        nextReadDelayMillis = 0
+        kotlinx.coroutines.delay(delay)
+        if (failNextRead) {
+            failNextRead = false
+            error("Simulated schedule read failure")
+        }
+        return rows.values.sortedWith(compareBy({ it.date }, { it.startMinute }, { it.id }))
+    }
     override suspend fun save(schedule: Schedule, isNew: Boolean): List<Schedule> {
+        kotlinx.coroutines.delay(saveDelayMillis)
         if (failNextSave) {
             failNextSave = false
             error("Simulated storage failure")

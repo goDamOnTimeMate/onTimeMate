@@ -12,7 +12,7 @@ import java.time.LocalDate
 
 class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : ViewModel() {
     constructor() : this(DemoGraph())
-    val day = DemoData.day
+    val day: LocalDate get() = LocalDate.now(app.clock)
     var rows by mutableStateOf(emptyList<Schedule>()); private set
     var items by mutableStateOf(PreparationData()); private set
     var tasks by mutableStateOf(emptyList<TaskItem>()); private set
@@ -20,27 +20,51 @@ class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : Vie
     var presets by mutableStateOf(emptyList<DepartureFavorite>()); private set
     var notice by mutableStateOf(""); private set
     var busy by mutableStateOf(false); private set
+    var updating by mutableStateOf(false); private set
+    var loading by mutableStateOf(true); private set
+    var loadError by mutableStateOf(false); private set
     var preparationError by mutableStateOf(false); private set
     var lookup by mutableStateOf<TravelLookup?>(null); private set
     private var request: Job? = null
-    init { runAction { app.alerts.restore() } }
+    init { reload() }
+
+    private suspend fun readSnapshot() {
+        rows = app.schedules.load()
+        tasks = app.tasks.load()
+        draft = app.drafts.load()
+        presets = app.favorites.load()
+        try {
+            items = app.preparations.load()
+            preparationError = false
+        } catch (cancel: CancellationException) { throw cancel }
+        catch (_: Exception) { preparationError = true }
+    }
+
+    fun reload() {
+        if (updating) return
+        loading = true
+        loadError = false
+        updating = true
+        viewModelScope.launch {
+            try { readSnapshot(); app.alerts.restore() }
+            catch (cancel: CancellationException) { throw cancel }
+            catch (_: Exception) { loadError = true }
+            finally { loading = false; updating = false }
+        }
+    }
 
     private fun runAction(onSuccess: () -> Unit = {}, block: suspend () -> Unit) {
+        if (updating) return
+        updating = true
+        notice = ""
         viewModelScope.launch {
             try {
                 block()
-                rows = app.schedules.load()
-                tasks = app.tasks.load()
-                draft = app.drafts.load()
-                presets = app.favorites.load()
-                try {
-                    items = app.preparations.load()
-                    preparationError = false
-                } catch (cancel: CancellationException) { throw cancel }
-                catch (_: Exception) { preparationError = true }
                 onSuccess()
+                readSnapshot()
             } catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) { notice = "데이터를 확인할 수 없습니다. 다시 시도하세요." }
+            finally { updating = false }
         }
     }
     fun check(item: PreparationItem, date: LocalDate) = runAction {
@@ -49,18 +73,23 @@ class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : Vie
     }
     fun toggle(task: TaskItem) = runAction { app.tasks.setCompleted(task.id, !task.completed) }
     fun saveDraft(value: String) = runAction { app.drafts.save(value); notice = "초안을 저장했습니다." }
-    fun save(id: String?, title: String, estimate: TravelEstimate?, date: LocalDate, onSaved: () -> Unit) = runAction(onSaved) {
+    fun save(id: String?, title: String, estimate: TravelEstimate?, date: LocalDate, preset: DepartureFavorite?,
+             onSaved: () -> Unit) = runAction(onSaved) {
         val previous = id?.let { key -> rows.single { it.id == key } }
-        val plan = estimate?.let {
-            val template = previous?.departure ?: requireNotNull(DemoData.schedule.departure)
-            template.copy(estimate = it, refreshOnConnect = !app.network.online() || it.fromCache)
-        } ?: previous?.departure
-        val row = previous?.copy(title = title.trim(), departure = plan)
-            ?: Schedule(title = title.trim(), date = date, startMinute = 570, endMinute = 660, departure = plan)
-        app.schedules.save(row, previous == null)
+        val original = previous?.let(ScheduleDraft::from) ?: ScheduleDraft(date = date, startMinute = 570, endMinute = 660)
+        val draft = preset?.let { FavoriteTemplates.apply(original, it) } ?: original
+        val template = draft.departure ?: requireNotNull(DemoData.schedule.departure)
+        val plan = estimate?.let { DeparturePlan(preset?.route ?: template.route,
+            preset?.preparationMinutes ?: template.preparationMinutes, it, !app.network.online() || it.fromCache) }
+            ?: draft.departure
+        val edited = draft.copy(title = title, departure = plan)
+        rows = app.schedules.save(if (id == null) edited.toSchedule() else edited.toSchedule(id), previous == null)
     }
     fun simulatePreparationFailure(fail: Boolean) = runAction { demo.preparations.failRead = fail }
-    fun remove(id: String) = runAction { app.schedules.delete(id) }
+    fun restoreAlerts() = runAction { app.alerts.restore() }
+    fun complete(id: String, date: LocalDate) = runAction { app.alerts.complete(id, date) }
+    fun snooze(id: String, date: LocalDate) = runAction { app.alerts.snooze(id, date) }
+    fun remove(id: String, onRemoved: () -> Unit) = runAction(onRemoved) { rows = app.schedules.delete(id) }
     fun connectivity(online: Boolean) = runAction {
         val wasOnline = demo.source.online()
         demo.source.connected.value = online
@@ -80,7 +109,7 @@ class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : Vie
         }
     }
     fun cancelLookup() { request?.cancel(); request = null; lookup = null; busy = false }
-    fun applyEstimate(row: Schedule, estimate: TravelEstimate) = runAction {
+    fun applyEstimate(row: Schedule, estimate: TravelEstimate, onSaved: () -> Unit) = runAction(onSaved) {
         val plan = row.departure ?: DemoData.schedule.departure!!
         app.schedules.save(row.copy(departure = plan.copy(estimate = estimate,
             refreshOnConnect = !demo.source.online() || estimate.fromCache)), false)

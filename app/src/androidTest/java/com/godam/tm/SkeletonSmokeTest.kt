@@ -8,6 +8,25 @@ import org.junit.Test
 class SkeletonSmokeTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
     private fun tap(label: String) = ui.onNodeWithText(label).performClick()
+    @Test fun notificationActionsUseTheSelectedOccurrence() {
+        tap("마이")
+        tap("모의 알림 열기 · 2026-11-27")
+        tap("5분 재알림")
+        ui.onNodeWithText("재알림 예약 · 08:05").assertExists()
+        tap("출발 완료")
+        ui.onNodeWithText("이 회차 출발 완료").assertExists()
+    }
+    @Test fun checklistFilterSurvivesATabRoundTrip() {
+        tap("할 일")
+        tap("할 일 목록")
+        tap("할 일 · 독서")
+        tap("완료만")
+        ui.onNodeWithText("완료 · 독서").assertExists()
+        ui.onNodeWithText("할 일 · 강의 자료 확인").assertDoesNotExist()
+        tap("홈"); tap("할 일")
+        ui.onNodeWithText("완료 · 독서").assertExists()
+        ui.onNodeWithText("할 일 · 강의 자료 확인").assertDoesNotExist()
+    }
     @Test fun cancellingPresetAndCalculationRetainsTheScheduleForm() {
         tap("등록"); tap("확인")
         ui.onNodeWithText("일정 이름").performTextInput("팀 회의")
