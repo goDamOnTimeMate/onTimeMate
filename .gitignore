@@ -1,0 +1,10 @@
+/Lecture/
+/Team/
+.gradle/
+.kotlin/
+.idea/
+**/build/
+local.properties
+local-api.properties
+*.jks
+*.keystore
