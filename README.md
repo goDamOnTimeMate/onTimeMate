@@ -1,5 +1,7 @@
 # onTimeMate · M0–M1
 
+처음 참여하는 팀원은 [노트북 실행 및 A·B·C·D 역할별 체크리스트](docs/team-start.md)에서 시작한다. 같은 커밋으로 홈을 띄우고 자기 역할의 화면과 테스트를 확인하는 순서다.
+
 네 사람이 하나의 일정과 회차를 사용하는 Android 개발 기반이다. 원본 [TM 0.12.1](https://github.com/g2man2/test1/tree/fdb31d6308889ccd00a1d03bc7e2a9db4707b8c3)에서 도메인 규칙, SQLite v5, JSON 형식, 저장 어댑터, 테마와 관련 회귀 테스트를 가져왔다. 역할별 Fake, 실행 셸, 조립부, 역할별 검사와 CI는 이 저장소의 작업이다.
 
 ## 실행
