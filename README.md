@@ -1,0 +1,50 @@
+# onTimeMate · M0–M1
+
+네 사람이 하나의 일정과 회차를 사용하는 Android 개발 기반이다. 원본 [TM 0.12.1](https://github.com/g2man2/test1/tree/fdb31d6308889ccd00a1d03bc7e2a9db4707b8c3)에서 도메인 규칙, SQLite v5, JSON 형식, 저장 어댑터, 테마와 관련 회귀 테스트를 가져왔다. 역할별 Fake, 실행 셸, 조립부, 역할별 검사와 CI는 이 저장소의 작업이다.
+
+## 실행
+
+JDK 17, Android SDK 36과 Gradle Wrapper를 사용한다. Android Studio에서 루트를 열고 Debug로 실행한다. Windows에서는 아래 명령을 쓴다. macOS·Linux에서는 `.\gradlew.bat`를 `./gradlew`로 바꾼다. 첫 빌드는 Gradle 의존성을 내려받아야 한다.
+
+```powershell
+.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+.\gradlew.bat :app:connectedDebugAndroidTest
+```
+
+Debug 앱 ID는 `com.godam.tm.dev`다. API 키·실제 중계·OS 알림 예약·위치 권한을 사용하지 않는다. 실사용 데이터와 분리되며 화면에서 변경한 Fake 행은 앱 프로세스가 끝나면 초기화된다. SQLite 저장/재실행 검사는 테스트 전용 DB 파일을 사용한다. Release는 연결 준비 화면만 제공한다.
+
+## 각자 시작할 지점
+
+아래 명령은 다른 역할의 기능 PR, Android 기기, 계정 없이 하나씩 실행할 수 있다. 앱 테스트의 날짜는 2026-11-27 08:00 서울 기준이다. 일정 `s1`의 시작은 09:30, 이동 30분, 준비 20분이므로 권장 출발은 **08:40**이다. 노트·충전기 중 노트만 체크돼 준비도는 50%다.
+
+| 역할 | 단독 실행 명령 | 파일과 교체할 경계 |
+|---|---|---|
+| A 일정·통합 | `.\gradlew.bat :app:testDebugUnitTest --tests com.godam.tm.RoleATest` | SchedulePane, MemorySchedules → SqliteSchedules. v5 스키마·공통 조립·탐색·CI 소유 |
+| B 출발·캐시 | `.\gradlew.bat :app:testDebugUnitTest --tests com.godam.tm.RoleBTest` | DeparturePane, FakeTravel, MemoryCache. TravelTimeSource/PlaceSearch만 교체해서 계산·복구 검사 |
+| C 알림·설정 | `.\gradlew.bat :app:testDebugUnitTest --tests com.godam.tm.RoleCTest` | SettingsPane, RecordingAlarms. AlarmDelivery 교체. 일정 쓰기는 DepartureAlarms를 경유 |
+| D 홈·준비물·할 일·건의 | `.\gradlew.bat :app:testDebugUnitTest --tests com.godam.tm.RoleDTest` | HomePane, MemoryChecklists. PreparationStore/TaskStore/SuggestionDraftStore 교체 |
+
+역할별 화면과 시나리오는 `app/src/debug/java/com/godam/tm/`, 플랫폼과 무관한 계약·도메인 및 실제 저장 어댑터는 `app/src/main/java/com/godam/tm/`에 있다. AppContainer 생성자에서 저장소·조회·시계·알림 전달을 따로 선택한다. DemoGraph는 개발용 조립 예다. 홈/상세/체크 목록은 같은 일정과 회차를 읽는다. M2에서 제출용 화면을 연결할 때는 디버그 조작과 고정 데이터를 release에 포함하지 않는다.
+
+## 손으로 확인할 흐름
+
+1. 홈에서 충전기를 체크하고 상세로 들어간다. 두 화면 모두 100%를 표시한다.
+2. 하단 등록 → 확인 → 자주 쓰는 항목 → 확인 → 출발 시각 계산 → 이동시간 조회 → 30분 적용. 홈으로 이동을 시도하고 취소하면 폼이 남는다. 저장하면 달력에 일정이 추가된다.
+3. 이동·출발 설정에서 온라인으로 조회한 뒤 오프라인 전환하고 다시 조회한다. 같은 경로는 최근값을 제안한다. 캐시가 없으면 직접 분을 입력한다.
+4. 마이에서 모의 권한을 바꾸고 다시 허용한다. 모의 알림을 열면 해당 일정 상세가 나타난다. 직접 기기 알림을 받는 검사는 M2 이후다.
+5. 마이 → 건의 임시저장에서 내용을 저장하고 화면을 왕복한다. 이 단계에는 전송 기능이 없다.
+
+실패 경로는 Debug 앱을 설치한 후 다음처럼 기동한다. `-S`는 지정한 개발용 패키지 프로세스만 다시 시작한다.
+
+```powershell
+adb shell am start -S -n com.godam.tm.dev/com.godam.tm.MainActivity --es scenario SAVE_ERROR
+```
+
+`EMPTY`는 빈 홈/달력, `SLOW`는 3.5초 지연 경로, `OFFLINE`은 연결 끊김, `QUOTA`는 경로 한도 오류, `SAVE_ERROR`는 첫 일정 저장 실패, `ALARM_ERROR`는 첫 예약 실패, `PREPARATION_ERROR`는 준비물 부분 실패를 재현한다. 기본값은 `NORMAL`이다. Release·Verification·Acceptance는 같은 미연결 진입점을 사용하며 debug fixture를 빌드하지 않는다.
+
+## 팀 병합과 보류 사항
+
+공통 브랜치 검토 후 같은 병합 커밋에서 A~D 브랜치를 만든다. PR은 빌드·단위 테스트·Lint와 다른 담당자의 리뷰를 거친다. DB나 탐색을 바꾸면 같은 커밋에서 계측 검사를 실행한다. 공통 계약 변경은 소비자 리뷰와 회귀검사를 함께 제출한다. `Lecture/`, `Team/`은 로컬 자료로 유지하고 추적에서 제외한다.
+
+Android 단독 제출 인정 여부와 자동 경로 재조회 시연 인정 여부는 보류한다. M1의 Fake 결과는 실제 API·OS 알림·자동 전송 시연의 증거에 포함하지 않는다.
+
