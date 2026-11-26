@@ -11,10 +11,17 @@ class MemoryAlarms : AlarmStore {
 }
 class RecordingDelivery : AlarmDelivery {
     var permission = AlarmAccess(true, true)
+    var failNextReservation = false
     val pending = mutableMapOf<String, DepartureAlarm>()
     val visible = mutableMapOf<String, PreparationSummary>()
     override fun access() = permission
-    override fun replace(alarm: DepartureAlarm) { pending[alarm.scheduleId] = alarm }
+    override fun replace(alarm: DepartureAlarm) {
+        if (failNextReservation) {
+            failNextReservation = false
+            error("Simulated OS reservation failure")
+        }
+        pending[alarm.scheduleId] = alarm
+    }
     override fun cancel(scheduleId: String) { pending.remove(scheduleId) }
     override fun dismiss(scheduleId: String) { visible.remove(scheduleId) }
     override fun show(schedule: Schedule, alarm: DepartureAlarm, preparation: PreparationSummary, onlyIfVisible: Boolean) {

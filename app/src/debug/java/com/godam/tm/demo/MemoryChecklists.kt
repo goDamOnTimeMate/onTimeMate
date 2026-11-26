@@ -34,6 +34,7 @@ class MemoryPreparations(private val findSchedule: suspend (String) -> Schedule?
 class MemoryTasks(private val exists: suspend (String) -> Boolean) : TaskStore {
     private var rows = listOf(TaskItem("t1", DemoData.day, "강의 자료 확인", "s1"), TaskItem("t2", DemoData.day, "독서"))
     override suspend fun load() = rows.sortedBy { it.day }
+    fun clear() { rows = emptyList() }
     override suspend fun save(item: TaskItem, isNew: Boolean): List<TaskItem> {
         item.scheduleId?.let { check(exists(it)) }
         val old = rows.find { it.id == item.id }

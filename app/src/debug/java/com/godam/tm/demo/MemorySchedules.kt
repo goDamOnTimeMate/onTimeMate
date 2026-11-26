@@ -8,8 +8,13 @@ class MemorySchedules(
     private val onDelete: (String) -> Unit = {}
 ) : ScheduleStore {
     private val rows = initial.associateByTo(linkedMapOf()) { it.id }
+    var failNextSave = false
     override suspend fun load() = rows.values.sortedWith(compareBy({ it.date }, { it.startMinute }, { it.id }))
     override suspend fun save(schedule: Schedule, isNew: Boolean): List<Schedule> {
+        if (failNextSave) {
+            failNextSave = false
+            error("Simulated storage failure")
+        }
         check(isNew == (schedule.id !in rows))
         rows[schedule.id] = schedule
         return load()

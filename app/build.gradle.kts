@@ -15,7 +15,18 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "DATABASE_NAME", "\"schedules.db\"")
     }
-    buildTypes { debug { applicationIdSuffix = ".dev" } }
+    buildTypes {
+        debug { applicationIdSuffix = ".dev" }
+        for (name in listOf("verification", "acceptance")) {
+            create(name) {
+                initWith(getByName("release"))
+                applicationIdSuffix = ".$name"
+                signingConfig = signingConfigs.getByName("debug")
+                matchingFallbacks += "release"
+            }
+            sourceSets.getByName(name).java.srcDir("src/release/java")
+        }
+    }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
