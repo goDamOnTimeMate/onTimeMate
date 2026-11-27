@@ -18,6 +18,7 @@ internal fun LocalScheduleScreen(model: LocalScheduleModel, loadPresets: suspend
     val draft = editor.draft
     val row = model.row
     val calendarScroll = rememberScrollState()
+    var quick by rememberSaveable { mutableStateOf(false) }
     var confirmation by rememberSaveable { mutableStateOf("") }
     fun back() {
         if (model.busy) return
@@ -26,14 +27,23 @@ internal fun LocalScheduleScreen(model: LocalScheduleModel, loadPresets: suspend
         else confirmation = "discard"
     }
     BackHandler(model.busy || draft != null || model.selected != null) { back() }
-    Scaffold { inset ->
-        key(draft != null, model.selected) {
-            val scroll = if (draft == null && model.selected == null) calendarScroll else rememberScrollState()
+    val fullEditor = draft != null && !quick
+    Scaffold(bottomBar = {
+        if (model.loaded && draft == null && model.selected == null) {
+            BottomAppBar { Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                Button({ model.beginEdit(); quick = true }, enabled = !model.busy) {
+                    Text("＋"); Spacer(Modifier.width(4.dp)); Text("일정 등록")
+                }
+            } }
+        }
+    }) { inset ->
+        key(fullEditor, model.selected) {
+            val scroll = if (!fullEditor && model.selected == null) calendarScroll else rememberScrollState()
             Column(Modifier.padding(inset).fillMaxSize().imePadding().verticalScroll(scroll).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!model.loaded) {
                     if (model.busy) CircularProgressIndicator() else Button(model::load) { Text("다시 불러오기") }
-                } else if (draft != null) {
+                } else if (draft != null && fullEditor) {
                     Text(if (model.selected == null) "일정 등록" else "일정 수정", style = MaterialTheme.typography.headlineSmall)
                     if (row != null && row.repeatMask != 0) Text("변경 사항은 반복 일정 전체에 적용됩니다.")
                     ScheduleEditor(draft, model.busy, editor::update, model::save) {
@@ -56,11 +66,7 @@ internal fun LocalScheduleScreen(model: LocalScheduleModel, loadPresets: suspend
                         }
                     }
                 } else {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text("캘린더", style = MaterialTheme.typography.headlineSmall)
-                        Button(model::beginEdit) { Text("일정 등록") }
-                    }
+                    Text("캘린더", style = MaterialTheme.typography.headlineSmall)
                     ScheduleCalendar(model.rows, model.day, model::selectDay, { model.open(it) })
                 }
                 model.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -74,6 +80,11 @@ internal fun LocalScheduleScreen(model: LocalScheduleModel, loadPresets: suspend
                 ScheduleDetail(linked, model.linkedDay)
             }
         }, confirmButton = { TextButton({ model.showLinkedOccurrence(null) }) { Text("닫기") } })
+    } else if (quick && draft != null) {
+        ScheduleQuickEntry(draft, editor::update, expand = { quick = false }, close = {
+            quick = false
+            editor.close()
+        })
     } else if (confirmation.isNotEmpty()) {
         val delete = confirmation == "delete"
         AlertDialog(onDismissRequest = { confirmation = "" },

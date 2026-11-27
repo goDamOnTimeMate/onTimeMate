@@ -26,7 +26,7 @@ class SchedulePresetTest {
         runBlocking { store.save(preset) }
         try {
             ActivityScenario.launch<LocalScheduleActivity>(Intent(app, LocalScheduleActivity::class.java)).use { activity ->
-                see("일정 등록"); tap("일정 등록")
+                see("일정 등록"); ui.onNodeWithText("＋").performClick(); tap("전체 편집")
                 ui.onNodeWithText("일정 이름").performTextInput("작성 중")
                 tap("자주 쓰는 항목"); see(preset.name)
                 ui.onNodeWithText(preset.name).performClick()

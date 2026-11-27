@@ -56,20 +56,29 @@ class LocalScheduleIntegrationTest {
         fun launch() = ActivityScenario.launch<LocalScheduleActivity>(Intent(context, LocalScheduleActivity::class.java))
         fun seen(text: String) = ui.waitUntil(8000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
         fun tap(text: String) = ui.onNodeWithText(text).performScrollTo().performClick()
+        fun savedCount() = runBlocking {
+            (context as TmApplication).localSchedules.schedules.load().count { it.title == title }
+        }
         val today = LocalDate.now()
         val weekday = listOf("월", "화", "수", "목", "금", "토", "일")[today.dayOfWeek.value - 1]
         launch().use { activity ->
-            seen("일정 등록"); tap("일정 등록")
+            seen("일정 등록"); ui.onNodeWithText("＋").performClick()
             ui.onNodeWithText("일정 이름").performTextInput(title)
+            activity.recreate()
+            seen(title); tap("전체 편집")
+            ui.onNodeWithText(title).assertExists()
+            assertEquals(0, savedCount())
             tap(weekday)
             ui.onNodeWithText("장소 (선택)").performScrollTo().performTextInput("강의동")
             activity.recreate()
             seen("강의동"); tap("일정 저장"); seen("09:00  $title")
+            assertEquals(1, savedCount())
         }
         launch().use {
             seen("09:00  $title"); tap("09:00  $title"); seen("강의동")
             tap("일정 수정")
             ui.onNodeWithText("일정 이름").performTextReplacement("$title-edit")
+            androidx.test.espresso.Espresso.closeSoftKeyboard()
             tap("일정 저장"); seen("09:00  $title-edit")
             tap("09:00  $title-edit"); tap("일정 삭제")
             seen("반복 일정 전체를 삭제할까요?")

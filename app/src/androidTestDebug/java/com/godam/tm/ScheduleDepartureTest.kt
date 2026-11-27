@@ -21,7 +21,7 @@ class ScheduleDepartureTest {
         fun tap(text: String) = ui.onNodeWithText(text).performScrollTo().performClick()
         fun type(label: String, value: String) = ui.onNodeWithText(label).performScrollTo().performTextReplacement(value)
         launch().use {
-            see("일정 등록"); tap("일정 등록")
+            see("일정 등록"); ui.onNodeWithText("＋").performClick(); tap("전체 편집")
             type("일정 이름", title)
             tap("출발 시각 계산")
             type("출발지", "집")

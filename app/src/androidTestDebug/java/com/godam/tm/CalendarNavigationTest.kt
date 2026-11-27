@@ -38,9 +38,28 @@ class CalendarNavigationTest {
         onView(withId(android.R.id.button1)).perform(click())
         ui.onNodeWithText("2월 29일 일정").assertExists()
         ui.onNodeWithText("일정 등록").performClick()
+        ui.onNodeWithText("선택한 날짜에 일정 등록 · 2028-02-29").assertExists()
+        ui.onNodeWithText("전체 편집").performClick()
         ui.onNodeWithText("날짜  2028-02-29").assertExists()
         ui.onNodeWithText("취소").performScrollTo().performClick()
         ui.activityRule.scenario.recreate()
         ui.onNodeWithText("2월 29일 일정").assertExists()
+    }
+
+    @Test fun quickEntryCanKeepOrDiscardTypedTitleAndClosesImmediatelyWhenEmpty() {
+        ui.waitUntil(8000) { ui.onAllNodesWithText("＋").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("＋").performClick()
+        ui.onNodeWithText("취소").performClick()
+        ui.onNodeWithText("변경 내용을 버릴까요?").assertDoesNotExist()
+        ui.onNodeWithText("＋").performClick()
+        ui.onNodeWithText("일정 이름").performTextInput("미저장 초안")
+        ui.onNodeWithText("취소").performScrollTo().performClick()
+        ui.onNodeWithText("계속 작성").performClick()
+        ui.onNodeWithText("미저장 초안").assertExists()
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        androidx.test.espresso.Espresso.pressBack()
+        ui.onNodeWithText("버리기").performClick()
+        ui.onNodeWithText("＋").performClick()
+        ui.onNodeWithText("미저장 초안").assertDoesNotExist()
     }
 }
