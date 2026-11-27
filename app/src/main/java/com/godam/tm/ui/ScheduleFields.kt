@@ -1,6 +1,5 @@
 package com.godam.tm.ui
 
-import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -9,8 +8,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.*
-import java.time.LocalDate
-import java.time.ZoneId
 
 @Composable
 internal fun ScheduleEditor(
@@ -32,15 +29,7 @@ private fun ScheduleFields(draft: ScheduleDraft, enabled: Boolean, edit: (Schedu
     val context = LocalContext.current
     OutlinedTextField(draft.title, { edit(draft.copy(title = it)) }, Modifier.fillMaxWidth(),
         label = { Text("일정 이름") }, singleLine = true, enabled = enabled)
-    OutlinedButton(onClick = {
-        val date = draft.date
-        DatePickerDialog(context, { _, year, month, day -> edit(draft.copy(date = LocalDate.of(year, month + 1, day))) },
-            date.year, date.monthValue - 1, date.dayOfMonth).apply {
-            val zone = ZoneId.systemDefault()
-            datePicker.minDate = LocalDate.of(1900, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli()
-            datePicker.maxDate = LocalDate.of(2100, 12, 31).atStartOfDay(zone).toInstant().toEpochMilli()
-        }.show()
-    }, enabled = enabled) { Text("날짜  ${draft.date}") }
+    ScheduleDateButton(draft.date, "날짜  ${draft.date}", enabled) { edit(draft.copy(date = it)) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (start in listOf(true, false)) {
             val minute = if (start) draft.startMinute else draft.endMinute
