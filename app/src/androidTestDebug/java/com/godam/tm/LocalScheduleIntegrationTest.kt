@@ -22,6 +22,39 @@ class LocalScheduleIntegrationTest {
     @get:Rule val ui = createEmptyComposeRule()
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
+    @Test fun calendarAndOpenDetailObserveChangesFromAnotherStoreCaller() {
+        val app = context as TmApplication
+        val store = app.localSchedules.schedules
+        val id = UUID.randomUUID().toString()
+        val day = LocalDate.now(app.clock)
+        val row = DemoData.schedule.copy(id = id, title = "공유-$id", date = day, repeatMask = 0)
+        fun seen(text: String) = ui.waitUntil(8000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        ActivityScenario.launch<LocalScheduleActivity>(Intent(context, LocalScheduleActivity::class.java)).use {
+            seen("일정 등록")
+            try {
+                runBlocking { store.save(row, true) }
+                val entry = "09:30  ${row.title}"
+                seen(entry); ui.onNodeWithText(entry).performScrollTo().performClick()
+                seen("권장 출발 08:40")
+                runBlocking { assertNotNull(store.refresh(row, TravelEstimate(600))) }
+                seen("권장 출발 09:00")
+                val edited = app.localSchedules.scheduleRows.value.single { it.id == id }.copy(title = "변경-$id")
+                runBlocking { store.save(edited, false) }
+                seen(edited.title)
+                runBlocking {
+                    store.delete(id)
+                    assertNull(store.refresh(edited, TravelEstimate(300)))
+                }
+                seen("해당 일정이 없습니다.")
+                ui.onNodeWithText("캘린더로").performClick()
+                seen("일정 등록")
+                ui.onNodeWithText("09:30  ${edited.title}").assertDoesNotExist()
+            } finally {
+                if (app.localSchedules.scheduleRows.value.any { it.id == id }) runBlocking { store.delete(id) }
+            }
+        }
+    }
+
     @Test fun savedSeriesAndReservationSurviveReopenThenDeleteTogether() = runBlocking {
         val name = "a-test-${UUID.randomUUID()}.db"
         val row = DemoData.schedule

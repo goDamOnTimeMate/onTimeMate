@@ -6,11 +6,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.godam.tm.domain.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 internal class LocalScheduleModel(
     private val schedules: ScheduleStore,
+    val rows: StateFlow<List<Schedule>>,
     private val departureAlerts: DepartureAlerts,
     private val state: SavedStateHandle,
     today: LocalDate,
@@ -18,14 +20,12 @@ internal class LocalScheduleModel(
     var day by mutableStateOf(LocalDate.ofEpochDay(state["day"] ?: today.toEpochDay())); private set
     var selected by mutableStateOf(state.get<String>("selected")); private set
     val editor = ScheduleEditorState(state)
-    var rows by mutableStateOf(emptyList<Schedule>()); private set
     var loaded by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
     var linkedId by mutableStateOf(state.get<String>("linkedId")); private set
     var linkedDay by mutableStateOf(LocalDate.ofEpochDay(state["linkedDay"] ?: day.toEpochDay())); private set
     val alerts get() = departureAlerts.state
-    val row get() = rows.find { it.id == selected }
 
     init { load() }
 
@@ -42,7 +42,7 @@ internal class LocalScheduleModel(
     }
 
     fun load() = run("일정 목록을 불러오지 못했습니다.") {
-        rows = schedules.load()
+        schedules.load()
         departureAlerts.restore()
         loaded = true
     }
@@ -66,14 +66,18 @@ internal class LocalScheduleModel(
         state["linkedId"] = id
     }
 
-    fun beginEdit() = editor.begin(row, day)
+    fun beginEdit() {
+        val id = selected
+        val existing = if (id == null) null else rows.value.find { it.id == id } ?: return
+        editor.begin(existing, day)
+    }
 
     fun save() {
         val schedule = editor.scheduleToSave() ?: return
         run("일정을 저장하지 못했습니다. 입력을 확인하고 다시 시도하세요.") {
             // A process can stop after SQLite commits but before the editor closes.
-            val committed = selected == null && rows.any { it == schedule }
-            if (!committed) rows = schedules.save(schedule, isNew = selected == null)
+            val committed = selected == null && rows.value.any { it == schedule }
+            if (!committed) schedules.save(schedule, isNew = selected == null)
             editor.close()
             open(null, schedule.calendarDayAfterSave(day))
         }
@@ -82,7 +86,7 @@ internal class LocalScheduleModel(
     fun delete() {
         val id = selected ?: return
         run("일정을 삭제하지 못했습니다. 다시 시도하세요.") {
-            rows = schedules.delete(id)
+            schedules.delete(id)
             open(null)
         }
     }

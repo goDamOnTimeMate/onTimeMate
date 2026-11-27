@@ -16,7 +16,8 @@ import com.godam.tm.domain.DepartureFavorite
 internal fun LocalScheduleScreen(model: LocalScheduleModel, loadPresets: suspend () -> List<DepartureFavorite>) {
     val editor = model.editor
     val draft = editor.draft
-    val row = model.row
+    val rows by model.rows.collectAsState()
+    val row = rows.find { it.id == model.selected }
     val calendarScroll = rememberScrollState()
     var quick by rememberSaveable { mutableStateOf(false) }
     var confirmation by rememberSaveable { mutableStateOf("") }
@@ -67,14 +68,14 @@ internal fun LocalScheduleScreen(model: LocalScheduleModel, loadPresets: suspend
                     }
                 } else {
                     Text("캘린더", style = MaterialTheme.typography.headlineSmall)
-                    ScheduleCalendar(model.rows, model.day, model::selectDay, { model.open(it) })
+                    ScheduleCalendar(rows, model.day, model::selectDay, { model.open(it) })
                 }
                 model.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
     }
     if (model.linkedId != null && model.loaded) {
-        val linked = model.rows.find { it.id == model.linkedId }
+        val linked = rows.find { it.id == model.linkedId }
         AlertDialog(onDismissRequest = { model.showLinkedOccurrence(null) }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ScheduleDetail(linked, model.linkedDay)

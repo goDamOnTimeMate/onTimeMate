@@ -28,7 +28,7 @@ class LocalScheduleModelTest {
         val state = SavedStateHandle()
         lateinit var model: LocalScheduleModel
         main.runOnMainSync {
-            model = LocalScheduleModel(store, graph.app.alerts, state, day)
+            model = LocalScheduleModel(store, graph.app.scheduleRows, graph.app.alerts, state, day)
             graph.rows.failNextSave = true
             model.beginEdit()
             model.editor.update(draft)
@@ -36,20 +36,20 @@ class LocalScheduleModelTest {
         }
         main.waitForIdleSync()
         assertNotNull(model.error)
-        assertTrue(model.rows.isEmpty())
+        assertTrue(model.rows.value.isEmpty())
         assertEquals(draft, model.editor.draft)
 
         // Recreate the model from the written keys, without retaining the first editor.
         val restored = SavedStateHandle(state.keys().associateWith { state.get<Any?>(it) })
         main.runOnMainSync {
-            model = LocalScheduleModel(store, graph.app.alerts, restored, day)
+            model = LocalScheduleModel(store, graph.app.scheduleRows, graph.app.alerts, restored, day)
             assertEquals(draft, model.editor.draft)
             model.save()
         }
         main.waitForIdleSync()
         assertEquals(2, attempts.size)
         assertEquals(attempts.first(), attempts.last())
-        assertEquals(draft.toSchedule(attempts.first()), model.rows.single())
+        assertEquals(draft.toSchedule(attempts.first()), model.rows.value.single())
         assertNotNull(graph.delivery.pending[attempts.first()])
         assertNull(model.editor.draft)
     }
