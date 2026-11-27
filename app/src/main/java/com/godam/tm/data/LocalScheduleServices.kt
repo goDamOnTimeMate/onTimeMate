@@ -4,13 +4,15 @@ import com.godam.tm.domain.*
 import java.time.Clock
 
 /** The schedule UI always writes through alarm reconciliation, including before OS delivery is linked. */
-internal fun localScheduleServices(
+internal class LocalScheduleServices(
     database: ScheduleDatabase,
     clock: Clock,
     delivery: AlarmDelivery = UnavailableAlarmDelivery,
-): DepartureAlarms {
-    val access = DatabaseAccess(database)
-    return DepartureAlarms(SqliteSchedules(access), SqliteAlarms(access), delivery, clock, SqlitePreparations(access))
+) {
+    private val access = DatabaseAccess(database)
+    private val coordinator = DepartureAlarms(SqliteSchedules(access), SqliteAlarms(access), delivery, clock, SqlitePreparations(access))
+    val schedules: ScheduleStore = coordinator
+    val alerts: DepartureAlerts = coordinator
 }
 
 private object UnavailableAlarmDelivery : AlarmDelivery {

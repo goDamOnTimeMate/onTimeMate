@@ -14,8 +14,9 @@ import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.*
 import com.godam.tm.ui.DraftSaver
 import com.godam.tm.ui.ScheduleCalendar
-import com.godam.tm.ui.ScheduleFacts
-import com.godam.tm.ui.ScheduleFields
+import com.godam.tm.ui.ScheduleDetail
+import com.godam.tm.ui.ScheduleEditor
+import com.godam.tm.ui.calendarDayAfterSave
 import androidx.compose.ui.platform.LocalContext
 import java.time.LocalDate
 
@@ -150,28 +151,27 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
                     Page.CHECKS -> ChecklistsScreen(model, date)
                     Page.MY -> SettingsPane(model, { dialog = "permission" }, ::openNotification,
                         { draft = model.draft; page = Page.DRAFT })
-                    Page.DETAIL -> if (row == null || !row.occursOn(LocalDate.ofEpochDay(detailDay))) Text("해당 일정이 없습니다.") else {
-                        ScheduleFacts(row, LocalDate.ofEpochDay(detailDay))
-                        ChecklistPane(model, row, LocalDate.ofEpochDay(detailDay))
-                        OccurrenceAlerts(model, row, LocalDate.ofEpochDay(detailDay))
+                    Page.DETAIL -> ScheduleDetail(row, LocalDate.ofEpochDay(detailDay)) { schedule, occurrence ->
+                        ChecklistPane(model, schedule, occurrence)
+                        OccurrenceAlerts(model, schedule, occurrence)
                         if (interruptedPage == null) {
-                            Button({ form = ScheduleDraft.from(row); initialForm = form; seconds = null; presetId = null; page = Page.EDIT }) { Text("일정 수정") }
+                            Button({ form = ScheduleDraft.from(schedule); initialForm = form; seconds = null; presetId = null; page = Page.EDIT }) { Text("일정 수정") }
                             TextButton({ calculation(Page.DETAIL) }) { Text("출발 시각 계산") }
                             TextButton({ dialog = "delete" }) { Text("일정 삭제") }
                         }
                     }
                     Page.EDIT -> {
                         Text("일정 편집", style = MaterialTheme.typography.titleLarge)
-                        ScheduleFields(form, !model.updating, { form = it })
-                        TextButton({ candidateId = presetId ?: model.presets.firstOrNull()?.id; dialog = "preset" }, enabled = !model.updating) { Text("자주 쓰는 항목") }
-                        TextButton({ calculation(Page.EDIT) }, enabled = !model.updating) { Text("출발 시각 계산") }
-                        Button({
+                        ScheduleEditor(form, model.updating, { form = it }, onSave = {
                             val estimate = seconds?.let { TravelEstimate(it, fetched?.let(java.time.Instant::ofEpochMilli), cached) }
                             model.save(selected, form, estimate, preset) { saved ->
-                                if (!saved.occursOn(date)) dayNumber = (nextOccurrence(saved, saved.date) ?: saved.date).toEpochDay()
+                                dayNumber = saved.calendarDayAfterSave(date).toEpochDay()
                                 navigate(Page.CALENDAR)
                             }
-                        }, enabled = !model.updating && form.error() == null) { Text(if (model.updating) "저장 중" else "일정 저장") }
+                        }) {
+                            TextButton({ candidateId = presetId ?: model.presets.firstOrNull()?.id; dialog = "preset" }, enabled = !model.updating) { Text("자주 쓰는 항목") }
+                            TextButton({ calculation(Page.EDIT) }, enabled = !model.updating) { Text("출발 시각 계산") }
+                        }
                     }
                     Page.CALC -> DeparturePane(model, preset?.route?.takeIf { calcReturn == Page.EDIT }
                         ?: row?.departure?.route ?: com.godam.tm.demo.DemoData.route, manualMinutes, { manualMinutes = it }) { estimate ->

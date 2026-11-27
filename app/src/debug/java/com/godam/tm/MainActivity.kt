@@ -11,9 +11,7 @@ import com.godam.tm.demo.DemoGraph
 import com.godam.tm.demo.DemoScenario
 import androidx.compose.runtime.*
 import com.godam.tm.ui.TmTheme
-import java.time.LocalDate
 
-internal data class DetailLink(val id: String, val date: LocalDate)
 class MainActivity : ComponentActivity() {
     private val model by viewModels<SkeletonModel> {
         viewModelFactory {
@@ -25,18 +23,13 @@ class MainActivity : ComponentActivity() {
         }
     }
     private var link by mutableStateOf<DetailLink?>(null)
-    private fun readLink(intent: Intent): DetailLink? {
-        val id = intent.getStringExtra("scheduleId") ?: return null
-        val date = intent.getStringExtra("day") ?: return null
-        return runCatching { DetailLink(id, LocalDate.parse(date)) }.getOrNull()
-    }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        link = readLink(intent)
+        link = intent.scheduleDetailLink()
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) link = readLink(intent)
+        if (savedInstanceState == null) link = intent.scheduleDetailLink()
         setContent { TmTheme { SkeletonShell(model, link, { link = null }, ::finish) } }
     }
 }

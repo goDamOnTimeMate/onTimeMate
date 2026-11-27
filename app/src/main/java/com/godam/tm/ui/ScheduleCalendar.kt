@@ -63,10 +63,7 @@ internal fun ScheduleCalendar(rows: List<Schedule>, date: LocalDate, changeDay: 
     } }
 }
 
-@Composable
-internal fun ScheduleFacts(row: Schedule, occurrence: LocalDate) {
-    Text(row.title, style = MaterialTheme.typography.headlineSmall)
-    Text("${occurrence}   ${timeLabel(row.startMinute)} – ${timeLabel(row.endMinute)}")
-    Text(repeatLabel(row.repeatMask))
-    if (row.location.isNotBlank()) Text(row.location)
+internal fun Schedule.calendarDayAfterSave(selected: LocalDate): LocalDate {
+    if (occursOn(selected)) return selected
+    return nextOccurrence(this, date) ?: date
 }

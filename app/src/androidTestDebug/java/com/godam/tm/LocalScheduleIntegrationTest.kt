@@ -7,7 +7,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.godam.tm.data.ScheduleDatabase
-import com.godam.tm.data.localScheduleServices
+import com.godam.tm.data.LocalScheduleServices
 import com.godam.tm.demo.DemoData
 import com.godam.tm.demo.RecordingDelivery
 import com.godam.tm.domain.TravelEstimate
@@ -29,17 +29,18 @@ class LocalScheduleIntegrationTest {
         val delivery = RecordingDelivery()
         try {
             ScheduleDatabase(context, name).use { db ->
-                val store = localScheduleServices(db, DemoData.clock, delivery)
+                val store = LocalScheduleServices(db, DemoData.clock, delivery).schedules
                 store.save(row, true)
                 val originalToken = delivery.pending.getValue(row.id).token
                 store.save(edited, false)
                 assertNotEquals(originalToken, delivery.pending.getValue(row.id).token)
             }
             ScheduleDatabase(context, name).use { db ->
-                val store = localScheduleServices(db, DemoData.clock, delivery)
-                store.restore()
+                val services = LocalScheduleServices(db, DemoData.clock, delivery)
+                val store = services.schedules
+                services.alerts.restore()
                 assertEquals(edited, store.load().single())
-                assertEquals(delivery.pending.getValue(row.id), store.state.value.entries.single())
+                assertEquals(delivery.pending.getValue(row.id), services.alerts.state.value.entries.single())
                 assertNull(store.refresh(row, TravelEstimate(900)))
                 store.delete(row.id)
                 assertTrue(delivery.pending.isEmpty())

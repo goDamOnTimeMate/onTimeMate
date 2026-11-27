@@ -1,6 +1,5 @@
 package com.godam.tm.ui
 
-import android.os.Bundle
 import androidx.compose.runtime.*
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -9,20 +8,23 @@ import com.godam.tm.domain.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.util.UUID
 
-internal class LocalScheduleModel(private val schedules: DepartureAlarms, private val state: SavedStateHandle,
-                                  today: LocalDate) : ViewModel() {
+internal class LocalScheduleModel(
+    private val schedules: ScheduleStore,
+    private val departureAlerts: DepartureAlerts,
+    private val state: SavedStateHandle,
+    today: LocalDate,
+) : ViewModel() {
     var day by mutableStateOf(LocalDate.ofEpochDay(state["day"] ?: today.toEpochDay())); private set
     var selected by mutableStateOf(state.get<String>("selected")); private set
-    var draft by mutableStateOf(state.get<Bundle>("draft")?.scheduleDraft()); private set
+    val editor = ScheduleEditorState(state)
     var rows by mutableStateOf(emptyList<Schedule>()); private set
     var loaded by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
     var linkedId by mutableStateOf(state.get<String>("linkedId")); private set
     var linkedDay by mutableStateOf(LocalDate.ofEpochDay(state["linkedDay"] ?: day.toEpochDay())); private set
-    val alerts get() = schedules.state
+    val alerts get() = departureAlerts.state
     val row get() = rows.find { it.id == selected }
 
     init { load() }
@@ -41,7 +43,7 @@ internal class LocalScheduleModel(private val schedules: DepartureAlarms, privat
 
     fun load() = run("일정 목록을 불러오지 못했습니다.") {
         rows = schedules.load()
-        schedules.restore()
+        departureAlerts.restore()
         loaded = true
     }
 
@@ -64,29 +66,16 @@ internal class LocalScheduleModel(private val schedules: DepartureAlarms, privat
         state["linkedId"] = id
     }
 
-    fun edit(value: ScheduleDraft?) {
-        draft = value
-        state["draft"] = value?.toBundle()
-    }
-
-    fun beginEdit() {
-        val value = row?.let(ScheduleDraft::from) ?: ScheduleDraft(date = day)
-        state["writeId"] = selected ?: UUID.randomUUID().toString()
-        edit(value)
-    }
+    fun beginEdit() = editor.begin(row, day)
 
     fun save() {
-        val value = draft ?: return
-        if (value.error() != null) return
-        val id = state.get<String>("writeId") ?: return
-        val schedule = value.toSchedule(id)
+        val schedule = editor.scheduleToSave() ?: return
         run("일정을 저장하지 못했습니다. 입력을 확인하고 다시 시도하세요.") {
             // A process can stop after SQLite commits but before the editor closes.
             val committed = selected == null && rows.any { it == schedule }
             if (!committed) rows = schedules.save(schedule, isNew = selected == null)
-            edit(null)
-            val returnDay = if (schedule.occursOn(day)) day else nextOccurrence(schedule, schedule.date) ?: schedule.date
-            open(null, returnDay)
+            editor.close()
+            open(null, schedule.calendarDayAfterSave(day))
         }
     }
 

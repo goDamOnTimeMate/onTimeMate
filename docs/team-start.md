@@ -54,6 +54,8 @@ adb shell am start -S -n com.godam.tm.dev/com.godam.tm.MainActivity --es scenari
 
 - [ ] 실제 저장을 확인하려면 Debug에서 **캘린더 → 기기에 저장한 일정 열기**를 선택한다. 일정을 등록한 뒤 앱을 종료하고 같은 화면을 다시 열어 일정이 남아 있는지 확인한다. Verification에서는 첫 화면부터 이 캘린더를 사용한다. [저장 처리](../app/src/main/java/com/godam/tm/ui/LocalScheduleModel.kt)는 [알림 서비스와 SQLite 조립부](../app/src/main/java/com/godam/tm/data/LocalScheduleServices.kt)를 거친다.
 
+기능을 연결할 때 B의 계산·프리셋 버튼은 [ScheduleEditor](../app/src/main/java/com/godam/tm/ui/ScheduleFields.kt)의 `departureActions`에 배치한다. 적용한 값은 편집 중인 `ScheduleDraft`를 갱신하고, 일정 저장 버튼이 쓰기를 확정한다. C의 알림과 D의 준비물 본문은 [ScheduleDetail](../app/src/main/java/com/godam/tm/ui/ScheduleDetail.kt)이 전달하는 일정과 회차 날짜를 사용한다. A의 저장 경로는 `LocalScheduleServices.schedules`를 사용해야 일정과 알림 예약이 함께 갱신된다.
+
 ### B · 출발 계산과 캐시
 
 - [ ] **이동·출발 설정 → 이동시간 조회**에서 **30분 적용**이 보이는지 확인한다. 같은 화면에서 **오프라인 전환 → 이동시간 조회**를 눌러 **최근값 적용**을 확인한다. **직접 입력 (분)**에 `40`을 넣고 **직접 입력 적용**을 누르면 홈이 **권장 출발 08:30**으로 바뀐다. **이동·출발 설정 → 연결 복구 → 홈**으로 돌아오면 **08:40**으로 복구된다.

@@ -2,42 +2,33 @@ package com.godam.tm.ui
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
-import android.os.Bundle
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.godam.tm.data.readPlan
-import com.godam.tm.data.toJson
 import com.godam.tm.domain.*
-import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneId
 
-internal fun ScheduleDraft.toBundle() = Bundle().apply {
-    putString("title", title)
-    putLong("date", date.toEpochDay())
-    putInt("start", startMinute)
-    putInt("end", endMinute)
-    putString("location", location)
-    putInt("repeat", repeatMask)
-    putString("plan", departure?.toJson()?.toString())
-    putBoolean("alerts", alertEnabled)
+@Composable
+internal fun ScheduleEditor(
+    draft: ScheduleDraft,
+    saving: Boolean,
+    onEdit: (ScheduleDraft) -> Unit,
+    onSave: () -> Unit,
+    departureActions: @Composable () -> Unit = {},
+) {
+    ScheduleFields(draft, !saving, onEdit)
+    departureActions()
+    Button(onSave, enabled = !saving && draft.error() == null) {
+        Text(if (saving) "저장 중" else "일정 저장")
+    }
 }
 
-internal fun Bundle.scheduleDraft() = ScheduleDraft(
-    getString("title").orEmpty(), LocalDate.ofEpochDay(getLong("date")), getInt("start"), getInt("end"),
-    getString("location").orEmpty(), getInt("repeat"), getString("plan")?.let { JSONObject(it).readPlan() },
-    getBoolean("alerts"),
-)
-
-internal val DraftSaver = Saver<ScheduleDraft, Bundle>({ it.toBundle() }, { it.scheduleDraft() })
-
 @Composable
-internal fun ScheduleFields(draft: ScheduleDraft, enabled: Boolean, edit: (ScheduleDraft) -> Unit) {
+private fun ScheduleFields(draft: ScheduleDraft, enabled: Boolean, edit: (ScheduleDraft) -> Unit) {
     val context = LocalContext.current
     OutlinedTextField(draft.title, { edit(draft.copy(title = it)) }, Modifier.fillMaxWidth(),
         label = { Text("일정 이름") }, singleLine = true, enabled = enabled)
