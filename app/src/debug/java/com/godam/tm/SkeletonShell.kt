@@ -16,6 +16,7 @@ import com.godam.tm.ui.DraftSaver
 import com.godam.tm.ui.ScheduleCalendar
 import com.godam.tm.ui.ScheduleDetail
 import com.godam.tm.ui.ScheduleEditor
+import com.godam.tm.ui.ScheduleQuickEntry
 import com.godam.tm.ui.calendarDayAfterSave
 import androidx.compose.ui.platform.LocalContext
 import java.time.LocalDate
@@ -190,24 +191,29 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
             }
         }
     }
-    if (dialog == "quick" || dialog == "preset") {
+    if (dialog == "quick") {
+        ScheduleQuickEntry(form, { form = it }, expand = {
+            dialog = ""
+            page = Page.EDIT
+        }, close = {
+            form = initialForm
+            dialog = ""
+        })
+    } else if (dialog == "preset") {
         ModalBottomSheet(onDismissRequest = { dialog = "" }) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(if (dialog == "quick") "선택한 날짜에 일정 등록 · $date" else "자주 쓰는 항목")
-                if (dialog == "preset") {
-                    if (model.presets.isEmpty()) Text("저장된 항목이 없습니다.")
-                    model.presets.forEach {
-                        FilterChip(it.id == candidateId, { candidateId = it.id }, { Text(it.name) })
-                    }
+                Text("자주 쓰는 항목")
+                if (model.presets.isEmpty()) Text("저장된 항목이 없습니다.")
+                model.presets.forEach {
+                    FilterChip(it.id == candidateId, { candidateId = it.id }, { Text(it.name) })
                 }
                 Button({
-                    if (dialog == "quick") page = Page.EDIT
-                    else model.presets.find { it.id == candidateId }?.let {
+                    model.presets.find { it.id == candidateId }?.let {
                         presetId = it.id; form = FavoriteTemplates.apply(form, it)
                         seconds = null; fetched = null; cached = false
                     }
                     dialog = ""
-                }, enabled = dialog == "quick" || candidateId != null) { Text("확인") }
+                }, enabled = candidateId != null) { Text("확인") }
                 TextButton({ dialog = "" }) { Text("취소") }
             }
         }

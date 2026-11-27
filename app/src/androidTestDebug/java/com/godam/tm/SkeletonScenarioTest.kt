@@ -38,12 +38,12 @@ class SkeletonScenarioTest {
             tap("다시 불러오기"); seen("출발까지 40분")
         }
         start("EMPTY").use {
-            tap("일정 추가"); tap("확인"); seen("일정 편집")
+            tap("일정 추가"); tap("전체 편집"); seen("일정 편집")
         }
     }
     @Test fun failedSaveKeepsInputAndRetryAddsExactlyOneRow() {
         start("SAVE_ERROR").use {
-            tap("등록"); tap("확인")
+            tap("등록"); tap("전체 편집")
             ui.onNodeWithText("일정 이름").performTextInput("retry-item")
             tap("일정 저장"); seen("retry-item")
             seen("데이터를 확인할 수 없습니다. 다시 시도하세요.")
@@ -51,9 +51,28 @@ class SkeletonScenarioTest {
             ui.onAllNodesWithText("09:30  retry-item").assertCountEquals(1)
         }
     }
+    @Test fun everyTabUsesTheSelectedCalendarDayForQuickEntry() {
+        start("EMPTY").use {
+            seen("일정 추가"); tap("캘린더")
+            val day = com.godam.tm.demo.DemoData.day.plusDays(1)
+            ui.onNodeWithContentDescription("${day}, 일정 0건").performScrollTo().performClick()
+            for (tab in listOf("홈", "캘린더", "할 일", "마이")) {
+                tap(tab); tap("등록")
+                seen("선택한 날짜에 일정 등록 · $day")
+                tap("취소")
+            }
+            tap("마이"); tap("등록")
+            ui.onNodeWithText("일정 이름").performTextInput("팀 회의")
+            tap("전체 편집")
+            seen("날짜  $day")
+            ui.onNodeWithText("일정 저장").performScrollTo().performClick()
+            seen("09:30  팀 회의")
+            ui.onAllNodesWithText("09:30  팀 회의").assertCountEquals(1)
+        }
+    }
     @Test fun discardClosesFormAndWarmNotificationReturnsToDraft() {
         start("NORMAL").use { activity ->
-            tap("등록"); tap("확인")
+            tap("등록"); tap("전체 편집")
             ui.onNodeWithText("일정 이름").performTextInput("in-progress")
             activity.onActivity { current ->
                 current.startActivity(intent().putExtra("scheduleId","s1").putExtra("day","2026-11-27"))
@@ -62,7 +81,7 @@ class SkeletonScenarioTest {
             activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             seen("in-progress")
             tap("홈"); tap("확인"); seen("출발까지 40분")
-            tap("등록"); tap("확인")
+            tap("등록"); tap("전체 편집")
             ui.onNodeWithText("in-progress").assertDoesNotExist()
         }
     }
@@ -87,7 +106,7 @@ class SkeletonScenarioTest {
             seen("일정과 알림을 불러오는 중")
             read.complete(Unit)
             seen("출발까지 40분")
-            tap("등록"); tap("확인")
+            tap("등록"); tap("전체 편집")
             ui.onNodeWithText("일정 이름").performTextInput("once")
             tap("일정 저장")
             ui.onNodeWithText("저장 중").assertIsNotEnabled()
