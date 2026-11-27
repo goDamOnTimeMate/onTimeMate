@@ -33,11 +33,16 @@ internal fun LocalScheduleScreen(model: LocalScheduleModel) {
                 } else if (draft != null) {
                     Text(if (model.selected == null) "일정 등록" else "일정 수정", style = MaterialTheme.typography.headlineSmall)
                     if (row != null && row.repeatMask != 0) Text("변경 사항은 반복 일정 전체에 적용됩니다.")
-                    ScheduleEditor(draft, model.busy, editor::update, model::save)
+                    ScheduleEditor(draft, model.busy, editor::update, model::save) {
+                        ScheduleDepartureAction(draft, !model.busy) { plan ->
+                            editor.update(draft.copy(departure = plan))
+                        }
+                    }
                     TextButton(::back, enabled = !model.busy) { Text("취소") }
                 } else if (model.selected != null) {
                     TextButton(::back, enabled = !model.busy) { Text("캘린더로") }
-                    ScheduleDetail(row, model.day) { schedule, _ ->
+                    ScheduleDetail(row, model.day) { schedule, occurrence ->
+                        schedule.departure?.let { DepartureSummary(it, occurrence, schedule.startMinute) }
                         val alerts by model.alerts.collectAsState()
                         alerts.error?.let { Text(it) }
                         if (schedule.departure != null && !alerts.access.allowed) Text("기기 알림을 사용할 수 없습니다.")
