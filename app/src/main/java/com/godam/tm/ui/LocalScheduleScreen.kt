@@ -7,13 +7,56 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.ScheduleDraft
 import com.godam.tm.domain.DepartureFavorite
+import com.godam.tm.domain.Schedule
+import java.time.LocalDate
 
 @Composable
 internal fun LocalScheduleScreen(model: LocalScheduleModel, loadPresets: suspend () -> List<DepartureFavorite>) {
+    val workspace = rememberSaveableStateHolder()
+    val linkedId = model.linkedId
+    if (linkedId == null && !model.atHome) {
+        workspace.SaveableStateProvider("calendar") { ScheduleWorkspace(model, loadPresets) }
+        return
+    }
+    BackHandler(enabled = linkedId != null, onBack = model::closeNotification)
+    Scaffold { inset ->
+        Column(Modifier.padding(inset).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (linkedId == null) {
+                Text("홈", style = MaterialTheme.typography.headlineSmall)
+                Button(model::openCalendarFromHome) { Text("캘린더 열기") }
+            } else {
+                TextButton(model::closeNotification) { Text(if (model.atHome) "홈으로" else "이전 화면으로") }
+                if (model.loaded) {
+                    val rows by model.rows.collectAsState()
+                    LocalOccurrenceDetail(model, rows.find { it.id == linkedId }, model.linkedDay)
+                } else {
+                    if (model.busy) CircularProgressIndicator() else Button(model::load) { Text("다시 불러오기") }
+                    model.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocalOccurrenceDetail(model: LocalScheduleModel, row: Schedule?, day: LocalDate, actions: @Composable () -> Unit = {}) {
+    ScheduleDetail(row, day) { schedule, occurrence ->
+        schedule.departure?.let { DepartureSummary(it, occurrence, schedule.startMinute) }
+        val alerts by model.alerts.collectAsState()
+        alerts.error?.let { Text(it) }
+        if (schedule.departure != null && !alerts.access.allowed) Text("기기 알림을 사용할 수 없습니다.")
+        actions()
+    }
+}
+
+@Composable
+private fun ScheduleWorkspace(model: LocalScheduleModel, loadPresets: suspend () -> List<DepartureFavorite>) {
     val editor = model.editor
     val draft = editor.draft
     val rows by model.rows.collectAsState()
@@ -56,11 +99,7 @@ internal fun LocalScheduleScreen(model: LocalScheduleModel, loadPresets: suspend
                     TextButton(::back, enabled = !model.busy) { Text("취소") }
                 } else if (model.selected != null) {
                     TextButton(::back, enabled = !model.busy) { Text("캘린더로") }
-                    ScheduleDetail(row, model.day) { schedule, occurrence ->
-                        schedule.departure?.let { DepartureSummary(it, occurrence, schedule.startMinute) }
-                        val alerts by model.alerts.collectAsState()
-                        alerts.error?.let { Text(it) }
-                        if (schedule.departure != null && !alerts.access.allowed) Text("기기 알림을 사용할 수 없습니다.")
+                    LocalOccurrenceDetail(model, row, model.day) {
                         Button(model::beginEdit, enabled = !model.busy) { Text("일정 수정") }
                         TextButton({ confirmation = "delete" }, enabled = !model.busy) {
                             Text("일정 삭제", color = MaterialTheme.colorScheme.error)
@@ -74,14 +113,7 @@ internal fun LocalScheduleScreen(model: LocalScheduleModel, loadPresets: suspend
             }
         }
     }
-    if (model.linkedId != null && model.loaded) {
-        val linked = rows.find { it.id == model.linkedId }
-        AlertDialog(onDismissRequest = { model.showLinkedOccurrence(null) }, text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ScheduleDetail(linked, model.linkedDay)
-            }
-        }, confirmButton = { TextButton({ model.showLinkedOccurrence(null) }) { Text("닫기") } })
-    } else if (quick && draft != null) {
+    if (quick && draft != null) {
         ScheduleQuickEntry(draft, editor::update, expand = { quick = false }, close = {
             quick = false
             editor.close()

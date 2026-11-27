@@ -4,6 +4,7 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.godam.tm.DetailLink
 import com.godam.tm.domain.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +18,9 @@ internal class LocalScheduleModel(
     private val state: SavedStateHandle,
     today: LocalDate,
 ) : ViewModel() {
-    var day by mutableStateOf(LocalDate.ofEpochDay(state["day"] ?: today.toEpochDay())); private set
+    // Activity intent extras also seed SavedStateHandle. Older builds stored an epoch day at "day".
+    private val restoredDay = state.get<Long>("calendarEpochDay") ?: (state.get<Any>("day") as? Long)
+    var day by mutableStateOf(LocalDate.ofEpochDay(restoredDay ?: today.toEpochDay())); private set
     var selected by mutableStateOf(state.get<String>("selected")); private set
     val editor = ScheduleEditorState(state)
     var loaded by mutableStateOf(false); private set
@@ -25,6 +28,7 @@ internal class LocalScheduleModel(
     var error by mutableStateOf<String?>(null); private set
     var linkedId by mutableStateOf(state.get<String>("linkedId")); private set
     var linkedDay by mutableStateOf(LocalDate.ofEpochDay(state["linkedDay"] ?: day.toEpochDay())); private set
+    var atHome by mutableStateOf(state["atHome"] ?: false); private set
     val alerts get() = departureAlerts.state
 
     init { load() }
@@ -49,7 +53,7 @@ internal class LocalScheduleModel(
 
     fun selectDay(value: LocalDate) {
         day = value
-        state["day"] = value.toEpochDay()
+        state["calendarEpochDay"] = value.toEpochDay()
     }
 
     fun open(id: String?, date: LocalDate = day) {
@@ -59,11 +63,26 @@ internal class LocalScheduleModel(
         error = null
     }
 
-    fun showLinkedOccurrence(id: String?, date: LocalDate = day) {
-        linkedDay = date
-        linkedId = id
-        state["linkedDay"] = date.toEpochDay()
-        state["linkedId"] = id
+    fun openNotification(link: DetailLink, coldStart: Boolean) {
+        if (coldStart) {
+            atHome = true
+            state["atHome"] = true
+        }
+        linkedDay = link.date
+        linkedId = link.id
+        state["linkedDay"] = link.date.toEpochDay()
+        state["linkedId"] = link.id
+    }
+
+    fun closeNotification() {
+        linkedId = null
+        state.remove<String>("linkedId")
+        state.remove<Long>("linkedDay")
+    }
+
+    fun openCalendarFromHome() {
+        atHome = false
+        state.remove<Boolean>("atHome")
     }
 
     fun beginEdit() {

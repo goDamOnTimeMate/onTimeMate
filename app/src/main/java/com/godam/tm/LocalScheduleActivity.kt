@@ -23,22 +23,16 @@ open class LocalScheduleActivity : ComponentActivity() {
         }
     }
 
-    private fun openLink(intent: Intent, warm: Boolean) {
-        val (id, day) = intent.scheduleDetailLink() ?: return
-        if (day.year !in 1900..2100) return
-        if (warm) model.showLinkedOccurrence(id, day) else model.open(id, day)
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) openLink(intent, warm = false)
+        if (savedInstanceState == null) intent.scheduleDetailLink()?.let { model.openNotification(it, coldStart = true) }
         val favorites = (application as TmApplication).localSchedules.favorites
         setContent { TmTheme { LocalScheduleScreen(model, favorites::load) } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        openLink(intent, warm = true)
+        intent.scheduleDetailLink()?.let { model.openNotification(it, coldStart = false) }
     }
 }

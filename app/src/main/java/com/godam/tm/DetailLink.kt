@@ -7,10 +7,10 @@ import java.time.format.DateTimeParseException
 internal data class DetailLink(val id: String, val date: LocalDate)
 
 internal fun Intent.scheduleDetailLink(): DetailLink? {
-    val id = getStringExtra("scheduleId") ?: return null
+    val id = getStringExtra("scheduleId")?.takeIf { it.isNotBlank() } ?: return null
     val text = getStringExtra("day") ?: return null
     return try {
-        DetailLink(id, LocalDate.parse(text))
+        LocalDate.parse(text).takeIf { it.year in 1900..2100 }?.let { DetailLink(id, it) }
     } catch (_: DateTimeParseException) {
         null
     }
