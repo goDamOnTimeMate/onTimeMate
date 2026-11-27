@@ -12,6 +12,7 @@ internal class LocalScheduleServices(
     private val access = DatabaseAccess(database)
     private val coordinator = DepartureAlarms(SqliteSchedules(access), SqliteAlarms(access), delivery, clock, SqlitePreparations(access))
     val schedules: ScheduleStore = coordinator
+    val favorites: FavoriteStore = SqliteFavorites(access)
     val alerts: DepartureAlerts = coordinator
 }
 

@@ -33,7 +33,8 @@ open class LocalScheduleActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) openLink(intent, warm = false)
-        setContent { TmTheme { LocalScheduleScreen(model) } }
+        val favorites = (application as TmApplication).localSchedules.favorites
+        setContent { TmTheme { LocalScheduleScreen(model, favorites::load) } }
     }
 
     override fun onNewIntent(intent: Intent) {

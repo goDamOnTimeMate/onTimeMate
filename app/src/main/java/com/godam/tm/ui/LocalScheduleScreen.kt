@@ -10,9 +10,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.ScheduleDraft
+import com.godam.tm.domain.DepartureFavorite
 
 @Composable
-internal fun LocalScheduleScreen(model: LocalScheduleModel) {
+internal fun LocalScheduleScreen(model: LocalScheduleModel, loadPresets: suspend () -> List<DepartureFavorite>) {
     val editor = model.editor
     val draft = editor.draft
     val row = model.row
@@ -20,7 +21,7 @@ internal fun LocalScheduleScreen(model: LocalScheduleModel) {
     fun back() {
         if (model.busy) return
         if (draft == null) model.open(null)
-        else if (draft == (row?.let(ScheduleDraft::from) ?: ScheduleDraft(date = model.day))) editor.close()
+        else if (editor.preset == null && draft == (row?.let(ScheduleDraft::from) ?: ScheduleDraft(date = model.day))) editor.close()
         else confirmation = "discard"
     }
     BackHandler(model.busy || draft != null || model.selected != null) { back() }
@@ -34,7 +35,8 @@ internal fun LocalScheduleScreen(model: LocalScheduleModel) {
                     Text(if (model.selected == null) "일정 등록" else "일정 수정", style = MaterialTheme.typography.headlineSmall)
                     if (row != null && row.repeatMask != 0) Text("변경 사항은 반복 일정 전체에 적용됩니다.")
                     ScheduleEditor(draft, model.busy, editor::update, model::save) {
-                        ScheduleDepartureAction(draft, !model.busy) { plan ->
+                        SchedulePresetAction(!model.busy, loadPresets, editor::applyPreset)
+                        ScheduleDepartureAction(draft, !model.busy, editor.preset) { plan ->
                             editor.update(draft.copy(departure = plan))
                         }
                     }

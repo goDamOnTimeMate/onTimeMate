@@ -7,8 +7,11 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import com.godam.tm.data.readPlan
+import com.godam.tm.data.readFavorite
 import com.godam.tm.data.toJson
 import com.godam.tm.domain.Schedule
+import com.godam.tm.domain.DepartureFavorite
+import com.godam.tm.domain.FavoriteTemplates
 import com.godam.tm.domain.ScheduleDraft
 import org.json.JSONObject
 import java.time.LocalDate
@@ -18,6 +21,15 @@ import java.util.UUID
 internal class ScheduleEditorState(private val state: SavedStateHandle) {
     var draft by mutableStateOf(state.get<Bundle>("draft")?.scheduleDraft())
         private set
+    var preset by mutableStateOf(state.get<String>("editorPreset")?.let { JSONObject(it).readFavorite() })
+        private set
+
+    fun applyPreset(value: DepartureFavorite) {
+        val current = draft ?: return
+        update(FavoriteTemplates.apply(current, value))
+        preset = value
+        state["editorPreset"] = value.toJson().toString()
+    }
 
     fun begin(existing: Schedule?, day: LocalDate) {
         state["writeId"] = existing?.id ?: UUID.randomUUID().toString()
@@ -38,6 +50,8 @@ internal class ScheduleEditorState(private val state: SavedStateHandle) {
 
     fun close() {
         draft = null
+        preset = null
+        state.remove<String>("editorPreset")
         state.remove<Bundle>("draft")
         state.remove<String>("writeId")
     }

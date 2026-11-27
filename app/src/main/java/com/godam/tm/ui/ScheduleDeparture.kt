@@ -25,12 +25,12 @@ internal fun DepartureSummary(plan: DeparturePlan, day: LocalDate, startMinute: 
 }
 
 @Composable
-internal fun ScheduleDepartureAction(draft: ScheduleDraft, enabled: Boolean, apply: (DeparturePlan) -> Unit) {
+internal fun ScheduleDepartureAction(draft: ScheduleDraft, enabled: Boolean, preset: DepartureFavorite?, apply: (DeparturePlan) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     draft.departure?.let { DepartureSummary(it, draft.date, draft.startMinute) }
     TextButton({ open = true }, enabled = enabled) { Text("출발 시각 계산") }
     if (open) {
-        DepartureDialog(draft, dismiss = { open = false }) {
+        DepartureDialog(draft, preset, dismiss = { open = false }) {
             apply(it)
             open = false
         }
@@ -38,14 +38,15 @@ internal fun ScheduleDepartureAction(draft: ScheduleDraft, enabled: Boolean, app
 }
 
 @Composable
-private fun DepartureDialog(draft: ScheduleDraft, dismiss: () -> Unit, apply: (DeparturePlan) -> Unit) {
+private fun DepartureDialog(draft: ScheduleDraft, preset: DepartureFavorite?, dismiss: () -> Unit, apply: (DeparturePlan) -> Unit) {
     val original = draft.departure
-    val route = original?.route ?: RouteInput(RoutePlace(), RoutePlace(draft.location), TravelMode.TRANSIT)
+    val route = original?.route ?: preset?.route ?: RouteInput(RoutePlace(), RoutePlace(draft.location), TravelMode.TRANSIT)
     var origin by rememberSaveable { mutableStateOf(route.origin.text) }
     var destination by rememberSaveable { mutableStateOf(route.destination.text) }
     val originalMinutes = original?.let { ((it.estimate.seconds + 59) / 60).toString() }.orEmpty()
     var minutes by rememberSaveable { mutableStateOf(originalMinutes) }
-    var preparation by rememberSaveable { mutableStateOf((original?.preparationMinutes ?: UserPreferences().departure.preparationMinutes).toString()) }
+    val initialPreparation = original?.preparationMinutes ?: preset?.preparationMinutes ?: UserPreferences().departure.preparationMinutes
+    var preparation by rememberSaveable { mutableStateOf(initialPreparation.toString()) }
     val updatedRoute = route.copy(
         origin = if (origin == route.origin.text) route.origin else RoutePlace(origin.trim()),
         destination = if (destination == route.destination.text) route.destination else RoutePlace(destination.trim()),
