@@ -44,7 +44,9 @@ internal fun LocalScheduleScreen(model: LocalScheduleModel) {
                         alerts.error?.let { Text(it) }
                         if (row.departure != null && !alerts.access.allowed) Text("기기 알림을 사용할 수 없습니다.")
                         Button(model::beginEdit, enabled = !model.busy) { Text("일정 수정") }
-                        TextButton({ confirmation = "delete" }, enabled = !model.busy) { Text("일정 삭제") }
+                        TextButton({ confirmation = "delete" }, enabled = !model.busy) {
+                            Text("일정 삭제", color = MaterialTheme.colorScheme.error)
+                        }
                     }
                 } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
