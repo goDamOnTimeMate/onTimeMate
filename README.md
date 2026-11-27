@@ -13,7 +13,9 @@ JDK 17, Android SDK 36과 Gradle Wrapper를 사용한다. Android Studio에서 �
 .\gradlew.bat :app:connectedDebugAndroidTest
 ```
 
-Debug 앱 ID는 `com.godam.tm.dev`다. API 키·실제 중계·OS 알림 예약·위치 권한을 사용하지 않는다. 실사용 데이터와 분리되며 화면에서 변경한 Fake 행은 앱 프로세스가 끝나면 초기화된다. SQLite 저장/재실행 검사는 테스트 전용 DB 파일을 사용한다. Release는 연결 준비 화면만 제공한다.
+Debug 앱 ID는 `com.godam.tm.dev`다. 기본 홈은 프로세스가 끝나면 초기화되는 모의 일정으로 시작한다. **캘린더 → 기기에 저장한 일정 열기**에서 별도 SQLite DB에 저장하고 앱 재시작 뒤 다시 확인할 수 있다.
+
+Verification, Acceptance, Release는 기기의 오늘 날짜로 실제 캘린더를 연다. 일정의 이름·날짜·시작과 종료 시각·반복 요일·장소를 편집할 수 있다. 반복 일정 수정·삭제는 같은 ID의 시리즈 전체에 적용된다. 저장은 `DepartureAlarms`를 경유하며, OS 알림 전달은 C 담당 어댑터 연결 전까지 비활성이다. 기존 TM과 함께 시험하려면 `.\gradlew.bat :app:installVerification`으로 `com.godam.tm.verification`을 설치한다.
 
 ## 각자 시작할 지점
 
@@ -21,7 +23,7 @@ Debug 앱 ID는 `com.godam.tm.dev`다. API 키·실제 중계·OS 알림 예약�
 
 | 역할 | 단독 실행 명령 | 파일과 교체할 경계 |
 |---|---|---|
-| A 일정·통합 | `.\gradlew.bat :app:testDebugUnitTest --tests com.godam.tm.RoleATest` | SchedulePane, MemorySchedules → SqliteSchedules. v5 스키마·공통 조립·탐색·CI 소유 |
+| A 일정·통합 | `.\gradlew.bat :app:testDebugUnitTest --tests com.godam.tm.RoleATest` | ScheduleCalendar·ScheduleFields·LocalScheduleModel. 실제 SQLite 통합은 LocalScheduleIntegrationTest에서 검사 |
 | B 출발·캐시 | `.\gradlew.bat :app:testDebugUnitTest --tests com.godam.tm.RoleBTest` | DeparturePane, FakeTravel, MemoryCache. TravelTimeSource/PlaceSearch만 교체해서 계산·복구 검사 |
 | C 알림·설정 | `.\gradlew.bat :app:testDebugUnitTest --tests com.godam.tm.RoleCTest` | SettingsPane, RecordingAlarms. AlarmDelivery 교체. 일정 쓰기는 DepartureAlarms를 경유 |
 | D 홈·준비물·할 일·건의 | `.\gradlew.bat :app:testDebugUnitTest --tests com.godam.tm.RoleDTest` | HomePane, MemoryChecklists. PreparationStore/TaskStore/SuggestionDraftStore 교체 |
@@ -44,7 +46,7 @@ B가 사용할 [HTTP 요청·응답 예제](contracts/relay-v1.json)는 장소 �
 adb shell am start -S -n com.godam.tm.dev/com.godam.tm.MainActivity --es scenario SAVE_ERROR
 ```
 
-`EMPTY`는 빈 홈/달력, `SLOW`는 3.5초 지연 경로, `OFFLINE`은 연결 끊김, `QUOTA`는 경로 한도 오류, `SAVE_ERROR`는 첫 일정 저장 실패, `ALARM_ERROR`는 첫 예약 실패, `PREPARATION_ERROR`는 준비물 부분 실패를 재현한다. 기본값은 `NORMAL`이다. Release·Verification·Acceptance는 같은 미연결 진입점을 사용하며 debug fixture를 빌드하지 않는다.
+`EMPTY`는 빈 홈/달력, `SLOW`는 3.5초 지연 경로, `OFFLINE`은 연결 끊김, `QUOTA`는 경로 한도 오류, `SAVE_ERROR`는 첫 일정 저장 실패, `ALARM_ERROR`는 첫 예약 실패, `PREPARATION_ERROR`는 준비물 부분 실패를 재현한다. 기본값은 `NORMAL`이다. 이 시나리오는 Debug 기본 홈에 적용된다.
 
 추가 재현 조건은 다음과 같다.
 

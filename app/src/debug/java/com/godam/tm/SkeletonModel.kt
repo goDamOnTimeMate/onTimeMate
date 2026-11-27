@@ -73,17 +73,16 @@ class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : Vie
     }
     fun toggle(task: TaskItem) = runAction { app.tasks.setCompleted(task.id, !task.completed) }
     fun saveDraft(value: String) = runAction { app.drafts.save(value); notice = "초안을 저장했습니다." }
-    fun save(id: String?, title: String, estimate: TravelEstimate?, date: LocalDate, preset: DepartureFavorite?,
-             onSaved: () -> Unit) = runAction(onSaved) {
-        val previous = id?.let { key -> rows.single { it.id == key } }
-        val original = previous?.let(ScheduleDraft::from) ?: ScheduleDraft(date = date, startMinute = 570, endMinute = 660)
-        val draft = preset?.let { FavoriteTemplates.apply(original, it) } ?: original
+    fun save(id: String?, draft: ScheduleDraft, estimate: TravelEstimate?, preset: DepartureFavorite?,
+             onSaved: (Schedule) -> Unit) = runAction {
         val template = draft.departure ?: requireNotNull(DemoData.schedule.departure)
         val plan = estimate?.let { DeparturePlan(preset?.route ?: template.route,
             preset?.preparationMinutes ?: template.preparationMinutes, it, !app.network.online() || it.fromCache) }
             ?: draft.departure
-        val edited = draft.copy(title = title, departure = plan)
-        rows = app.schedules.save(if (id == null) edited.toSchedule() else edited.toSchedule(id), previous == null)
+        val edited = draft.copy(departure = plan)
+        val saved = if (id == null) edited.toSchedule() else edited.toSchedule(id)
+        rows = app.schedules.save(saved, id == null)
+        onSaved(saved)
     }
     fun simulatePreparationFailure(fail: Boolean) = runAction { demo.preparations.failRead = fail }
     fun restoreAlerts() = runAction { app.alerts.restore() }

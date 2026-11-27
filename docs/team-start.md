@@ -52,7 +52,7 @@ adb shell am start -S -n com.godam.tm.dev/com.godam.tm.MainActivity --es scenari
   .\gradlew.bat :app:testDebugUnitTest --tests com.godam.tm.RoleATest
   ```
 
-- [ ] **첫 작업**은 [일정 화면](../app/src/debug/java/com/godam/tm/SchedulePane.kt)과 [일정 Fake](../app/src/debug/java/com/godam/tm/demo/MemorySchedules.kt)의 저장 흐름을 따라가는 것이다. 실제 저장을 연결할 때는 [SQLite 저장 어댑터](../app/src/main/java/com/godam/tm/data/LocalStores.kt)에서 시작한다. 일정 변경이 C의 알림 서비스에도 전달되는 경로를 유지한다. A가 공통 조립·탐색·DB v5·빌드 설정을 통합한다.
+- [ ] 실제 저장을 확인하려면 Debug에서 **캘린더 → 기기에 저장한 일정 열기**를 선택한다. 일정을 등록한 뒤 앱을 종료하고 같은 화면을 다시 열어 일정이 남아 있는지 확인한다. Verification에서는 첫 화면부터 이 캘린더를 사용한다. [저장 처리](../app/src/main/java/com/godam/tm/ui/LocalScheduleModel.kt)는 [알림 서비스와 SQLite 조립부](../app/src/main/java/com/godam/tm/data/LocalScheduleServices.kt)를 거친다.
 
 ### B · 출발 계산과 캐시
 

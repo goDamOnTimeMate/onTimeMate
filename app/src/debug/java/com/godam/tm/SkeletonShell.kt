@@ -12,6 +12,11 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.*
+import com.godam.tm.ui.DraftSaver
+import com.godam.tm.ui.ScheduleCalendar
+import com.godam.tm.ui.ScheduleFacts
+import com.godam.tm.ui.ScheduleFields
+import androidx.compose.ui.platform.LocalContext
 import java.time.LocalDate
 
 private enum class Page { HOME, CALENDAR, CHECKS, MY, DETAIL, EDIT, CALC, DRAFT }
@@ -28,8 +33,10 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
     val date = LocalDate.ofEpochDay(dayNumber)
     val row = model.rows.find { it.id == selected }
     val online by remember(model) { model.app.network.changes() }.collectAsState(model.app.network.online())
-    var title by rememberSaveable { mutableStateOf("") }
-    var initialTitle by rememberSaveable { mutableStateOf("") }
+    fun newDraft() = ScheduleDraft(date = date, startMinute = 570, endMinute = 660)
+    var form by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(newDraft()) }
+    var initialForm by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(newDraft()) }
+    val context = LocalContext.current
     var presetId by rememberSaveable { mutableStateOf<String?>(null) }
     var candidateId by rememberSaveable { mutableStateOf<String?>(null) }
     val preset = model.presets.find { it.id == presetId }
@@ -70,7 +77,7 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
         if (tabs.any { it.first == to }) tab = to
         if (add) {
             selected = null
-            title = ""; initialTitle = ""; seconds = null; presetId = null
+            form = newDraft(); initialForm = form; seconds = null; presetId = null
             dialog = "quick"
         }
     }
@@ -78,7 +85,7 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
         if (model.updating || model.loadError) return
         val protectedPage = interruptedPage ?: page
         val dirtyEditor = (protectedPage == Page.EDIT || protectedPage == Page.CALC && calcReturn == Page.EDIT) &&
-            (title != initialTitle || seconds != null || presetId != null)
+            (form != initialForm || seconds != null || presetId != null)
         val dirtyCalculation = protectedPage == Page.CALC && manualMinutes.isNotEmpty()
         if (dirtyEditor && to != Page.EDIT || dirtyCalculation || protectedPage == Page.DRAFT && draft != model.draft) {
             target = to; pendingAdd = add; dialog = "discard"
@@ -134,23 +141,37 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
                 } else when (page) {
                     Page.HOME -> HomePane(model, { openDetail(it, model.day) }, { selected = it; calculation(Page.HOME) },
                         { request(Page.CALENDAR, true) })
-                    Page.CALENDAR -> CalendarPane(model.rows, date, { dayNumber = it.toEpochDay() }, { openDetail(it,date) })
+                    Page.CALENDAR -> {
+                        TextButton({ context.startActivity(android.content.Intent(context, LocalScheduleActivity::class.java)) }) {
+                            Text("기기에 저장한 일정 열기")
+                        }
+                        ScheduleCalendar(model.rows, date, { dayNumber = it.toEpochDay() }, { openDetail(it,date) })
+                    }
                     Page.CHECKS -> ChecklistsScreen(model, date)
                     Page.MY -> SettingsPane(model, { dialog = "permission" }, ::openNotification,
                         { draft = model.draft; page = Page.DRAFT })
                     Page.DETAIL -> if (row == null || !row.occursOn(LocalDate.ofEpochDay(detailDay))) Text("해당 일정이 없습니다.") else {
-                        Text(row.title, style = MaterialTheme.typography.titleLarge)
+                        ScheduleFacts(row, LocalDate.ofEpochDay(detailDay))
                         ChecklistPane(model, row, LocalDate.ofEpochDay(detailDay))
                         OccurrenceAlerts(model, row, LocalDate.ofEpochDay(detailDay))
                         if (interruptedPage == null) {
-                            Button({ initialTitle = row.title; title = row.title; seconds = null; presetId = null; page = Page.EDIT }) { Text("일정 수정") }
+                            Button({ form = ScheduleDraft.from(row); initialForm = form; seconds = null; presetId = null; page = Page.EDIT }) { Text("일정 수정") }
                             TextButton({ calculation(Page.DETAIL) }) { Text("출발 시각 계산") }
                             TextButton({ dialog = "delete" }) { Text("일정 삭제") }
                         }
                     }
-                    Page.EDIT -> EditorPane(title, { title = it }, { candidateId = presetId ?: model.presets.firstOrNull()?.id; dialog = "preset" }, { calculation(Page.EDIT) }, model.updating) {
-                        val estimate = seconds?.let { TravelEstimate(it, fetched?.let(java.time.Instant::ofEpochMilli), cached) }
-                        model.save(selected, title, estimate, date, preset) { navigate(Page.CALENDAR) }
+                    Page.EDIT -> {
+                        Text("일정 편집", style = MaterialTheme.typography.titleLarge)
+                        ScheduleFields(form, !model.updating, { form = it })
+                        TextButton({ candidateId = presetId ?: model.presets.firstOrNull()?.id; dialog = "preset" }, enabled = !model.updating) { Text("자주 쓰는 항목") }
+                        TextButton({ calculation(Page.EDIT) }, enabled = !model.updating) { Text("출발 시각 계산") }
+                        Button({
+                            val estimate = seconds?.let { TravelEstimate(it, fetched?.let(java.time.Instant::ofEpochMilli), cached) }
+                            model.save(selected, form, estimate, preset) { saved ->
+                                if (!saved.occursOn(date)) dayNumber = (nextOccurrence(saved, saved.date) ?: saved.date).toEpochDay()
+                                navigate(Page.CALENDAR)
+                            }
+                        }, enabled = !model.updating && form.error() == null) { Text(if (model.updating) "저장 중" else "일정 저장") }
                     }
                     Page.CALC -> DeparturePane(model, preset?.route?.takeIf { calcReturn == Page.EDIT }
                         ?: row?.departure?.route ?: com.godam.tm.demo.DemoData.route, manualMinutes, { manualMinutes = it }) { estimate ->
@@ -182,7 +203,7 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
                 Button({
                     if (dialog == "quick") page = Page.EDIT
                     else model.presets.find { it.id == candidateId }?.let {
-                        presetId = it.id; title = it.schedule?.title ?: title
+                        presetId = it.id; form = FavoriteTemplates.apply(form, it)
                         seconds = null; fetched = null; cached = false
                     }
                     dialog = ""
