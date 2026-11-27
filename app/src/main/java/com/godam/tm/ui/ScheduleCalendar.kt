@@ -20,7 +20,7 @@ internal fun ScheduleCalendar(rows: List<Schedule>, date: LocalDate, changeDay: 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween) {
         TextButton({ changeDay(date.minusMonths(1)) }, enabled = month > YearMonth.of(1900, 1)) { Text("이전 달") }
-        Text("${month.year}년 ${month.monthValue}월", style = MaterialTheme.typography.titleLarge)
+        ScheduleDateButton(date, "${month.year}년 ${month.monthValue}월", select = changeDay)
         TextButton({ changeDay(date.plusMonths(1)) }, enabled = month < YearMonth.of(2100, 12)) { Text("다음 달") }
     }
     Row {

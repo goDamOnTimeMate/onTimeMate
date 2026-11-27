@@ -16,6 +16,7 @@ internal fun LocalScheduleScreen(model: LocalScheduleModel) {
     val editor = model.editor
     val draft = editor.draft
     val row = model.row
+    val calendarScroll = rememberScrollState()
     var confirmation by rememberSaveable { mutableStateOf("") }
     fun back() {
         if (model.busy) return
@@ -26,7 +27,8 @@ internal fun LocalScheduleScreen(model: LocalScheduleModel) {
     BackHandler(model.busy || draft != null || model.selected != null) { back() }
     Scaffold { inset ->
         key(draft != null, model.selected) {
-            Column(Modifier.padding(inset).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            val scroll = if (draft == null && model.selected == null) calendarScroll else rememberScrollState()
+            Column(Modifier.padding(inset).fillMaxSize().imePadding().verticalScroll(scroll).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!model.loaded) {
                     if (model.busy) CircularProgressIndicator() else Button(model::load) { Text("다시 불러오기") }
