@@ -56,6 +56,7 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
     var interruptedPage by rememberSaveable { mutableStateOf<Page?>(null) }
     var interruptedId by rememberSaveable { mutableStateOf<String?>(null) }
     var interruptedDay by rememberSaveable { mutableLongStateOf(detailDay) }
+    var interruptedDialog by rememberSaveable { mutableStateOf("") }
     val stateHolder = rememberSaveableStateHolder()
     fun openDetail(id: String, day: LocalDate) {
         selected = id
@@ -67,13 +68,15 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
             interruptedPage = page
             interruptedId = selected
             interruptedDay = detailDay
+            interruptedDialog = dialog
         }
-        model.cancelLookup()
+        dialog = ""
         openDetail(id, day)
     }
     LaunchedEffect(link) { link?.let { openNotification(it.id, it.date); consumed() } }
     fun navigate(to: Page, add: Boolean = false) {
         interruptedPage = null
+        interruptedDialog = ""
         model.cancelLookup()
         page = to
         if (tabs.any { it.first == to }) tab = to
@@ -89,7 +92,8 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
         val dirtyEditor = (protectedPage == Page.EDIT || protectedPage == Page.CALC && calcReturn == Page.EDIT) &&
             (form != initialForm || seconds != null || presetId != null)
         val dirtyCalculation = protectedPage == Page.CALC && manualMinutes.isNotEmpty()
-        if (dirtyEditor && to != Page.EDIT || dirtyCalculation || protectedPage == Page.DRAFT && draft != model.draft) {
+        val dirtyQuickEntry = interruptedDialog == "quick" && form.title.isNotEmpty()
+        if (dirtyEditor && to != Page.EDIT || dirtyCalculation || dirtyQuickEntry || protectedPage == Page.DRAFT && draft != model.draft) {
             target = to; pendingAdd = add; dialog = "discard"
         } else navigate(to, add)
     }
@@ -111,6 +115,8 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
                 page = requireNotNull(interruptedPage)
                 selected = interruptedId
                 detailDay = interruptedDay
+                dialog = interruptedDialog
+                interruptedDialog = ""
                 interruptedPage = null
             }
             page == Page.CALC -> request(calcReturn)
@@ -129,7 +135,7 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
             }
         }
     }) { inset ->
-        stateHolder.SaveableStateProvider(page.name) {
+        stateHolder.SaveableStateProvider(if (interruptedPage != null) "notification" else page.name) {
             Column(Modifier.padding(inset).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("onTimeMate · 모의 데이터", style = MaterialTheme.typography.labelMedium)

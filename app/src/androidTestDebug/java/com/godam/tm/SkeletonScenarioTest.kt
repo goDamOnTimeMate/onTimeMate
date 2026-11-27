@@ -125,6 +125,23 @@ class SkeletonScenarioTest {
             seen("출발까지 40분")
         }
     }
+    @Test fun repeatedNotificationOverQuickEntryReturnsToItsSheetOnce() {
+        start("NORMAL").use { activity ->
+            seen("출발까지 40분"); tap("등록")
+            ui.onNodeWithText("일정 이름").performTextInput("작성 중인 시트")
+            fun deliver(day: String) = activity.onActivity {
+                it.startActivity(intent().putExtra("scheduleId", "s1").putExtra("day", day))
+            }
+            deliver("2026-11-27")
+            seen("5분 재알림"); seen("준비도 50%")
+            ui.onNodeWithText("전체 편집").assertDoesNotExist()
+            deliver("2026-11-27"); deliver("2026-11-28")
+            seen("해당 일정이 없습니다.")
+            activity.recreate()
+            activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            seen("작성 중인 시트"); tap("전체 편집"); seen("작성 중인 시트")
+        }
+    }
     @Test fun slowSaveLocksNavigationAndCommitsOnce() {
         val read = CompletableDeferred<Unit>()
         val save = CompletableDeferred<Unit>()
