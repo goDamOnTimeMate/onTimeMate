@@ -1,0 +1,80 @@
+package com.godam.tm
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.godam.tm.data.ScheduleDatabase
+import com.godam.tm.data.localScheduleServices
+import com.godam.tm.demo.DemoData
+import com.godam.tm.demo.RecordingDelivery
+import com.godam.tm.domain.TravelEstimate
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import java.time.LocalDate
+import java.util.UUID
+
+class LocalScheduleIntegrationTest {
+    @get:Rule val ui = createEmptyComposeRule()
+    private val context get() = ApplicationProvider.getApplicationContext<Context>()
+
+    @Test fun savedSeriesAndReservationSurviveReopenThenDeleteTogether() = runBlocking {
+        val name = "a-test-${UUID.randomUUID()}.db"
+        val row = DemoData.schedule
+        val edited = row.copy(title = "새 강의", startMinute = row.startMinute + 10)
+        val delivery = RecordingDelivery()
+        try {
+            ScheduleDatabase(context, name).use { db ->
+                val store = localScheduleServices(db, DemoData.clock, delivery)
+                store.save(row, true)
+                val originalToken = delivery.pending.getValue(row.id).token
+                store.save(edited, false)
+                assertNotEquals(originalToken, delivery.pending.getValue(row.id).token)
+            }
+            ScheduleDatabase(context, name).use { db ->
+                val store = localScheduleServices(db, DemoData.clock, delivery)
+                store.restore()
+                assertEquals(edited, store.load().single())
+                assertEquals(delivery.pending.getValue(row.id), store.state.value.entries.single())
+                assertNull(store.refresh(row, TravelEstimate(900)))
+                store.delete(row.id)
+                assertTrue(delivery.pending.isEmpty())
+                assertTrue(db.alarms().isEmpty())
+                assertNull(store.refresh(edited, TravelEstimate(900)))
+            }
+            ScheduleDatabase(context, name).use { assertTrue(it.loadAll().isEmpty()) }
+        } finally { context.deleteDatabase(name) }
+    }
+
+    @Test fun calendarReopensSeriesAndRetainsEditsAcrossRotation() {
+        val title = "A-${UUID.randomUUID().toString().take(8)}"
+        fun launch() = ActivityScenario.launch<LocalScheduleActivity>(Intent(context, LocalScheduleActivity::class.java))
+        fun seen(text: String) = ui.waitUntil(8000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        fun tap(text: String) = ui.onNodeWithText(text).performScrollTo().performClick()
+        val today = LocalDate.now()
+        val weekday = listOf("월", "화", "수", "목", "금", "토", "일")[today.dayOfWeek.value - 1]
+        launch().use { activity ->
+            seen("일정 등록"); tap("일정 등록")
+            ui.onNodeWithText("일정 이름").performTextInput(title)
+            tap(weekday)
+            ui.onNodeWithText("장소 (선택)").performScrollTo().performTextInput("강의동")
+            activity.recreate()
+            seen("강의동"); tap("일정 저장"); seen("09:00  $title")
+        }
+        launch().use {
+            seen("09:00  $title"); tap("09:00  $title"); seen("강의동")
+            tap("일정 수정")
+            ui.onNodeWithText("일정 이름").performTextReplacement("$title-edit")
+            tap("일정 저장"); seen("09:00  $title-edit")
+            tap("09:00  $title-edit"); tap("일정 삭제")
+            seen("반복 일정 전체를 삭제할까요?")
+            ui.onNodeWithText("삭제").performClick()
+            seen("일정 등록")
+            ui.onNodeWithText("09:00  $title-edit").assertDoesNotExist()
+        }
+    }
+}

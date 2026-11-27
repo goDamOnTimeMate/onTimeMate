@@ -6,6 +6,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.lifecycle.ViewModelProvider
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -72,14 +74,25 @@ class SkeletonScenarioTest {
         }
     }
     @Test fun slowSaveLocksNavigationAndCommitsOnce() {
-        start("SLOW_STORE").use {
+        val read = CompletableDeferred<Unit>()
+        val save = CompletableDeferred<Unit>()
+        start("NORMAL").use { activity ->
+            seen("출발까지 40분")
+            activity.onActivity {
+                val model = ViewModelProvider(it)[SkeletonModel::class.java]
+                model.demo.rows.beforeNextRead = { read.await() }
+                model.demo.rows.beforeSave = { save.await() }
+                model.reload()
+            }
             seen("일정과 알림을 불러오는 중")
+            read.complete(Unit)
             seen("출발까지 40분")
             tap("등록"); tap("확인")
             ui.onNodeWithText("일정 이름").performTextInput("once")
             tap("일정 저장")
             ui.onNodeWithText("저장 중").assertIsNotEnabled()
             ui.onNodeWithText("홈").assertIsNotEnabled()
+            save.complete(Unit)
             seen("09:30  once")
             ui.onAllNodesWithText("09:30  once").assertCountEquals(1)
         }
