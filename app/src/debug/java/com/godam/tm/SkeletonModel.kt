@@ -13,7 +13,9 @@ import java.time.LocalDate
 class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : ViewModel() {
     constructor() : this(DemoGraph())
     val day: LocalDate get() = LocalDate.now(app.clock)
-    var rows by mutableStateOf(emptyList<Schedule>()); private set
+    // Existing team panes read the shared flow as Compose state wherever they use rows.
+    val rows: List<Schedule>
+        @Composable get() = app.scheduleRows.collectAsState().value
     var items by mutableStateOf(PreparationData()); private set
     var tasks by mutableStateOf(emptyList<TaskItem>()); private set
     var draft by mutableStateOf(""); private set
@@ -28,8 +30,7 @@ class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : Vie
     private var request: Job? = null
     init { reload() }
 
-    private suspend fun readSnapshot() {
-        rows = app.schedules.load()
+    private suspend fun readRelatedData() {
         tasks = app.tasks.load()
         draft = app.drafts.load()
         presets = app.favorites.load()
@@ -46,7 +47,7 @@ class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : Vie
         loadError = false
         updating = true
         viewModelScope.launch {
-            try { readSnapshot(); app.alerts.restore() }
+            try { app.schedules.load(); readRelatedData(); app.alerts.restore() }
             catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) { loadError = true }
             finally { loading = false; updating = false }
@@ -61,7 +62,7 @@ class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : Vie
             try {
                 block()
                 onSuccess()
-                readSnapshot()
+                readRelatedData()
             } catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) { notice = "데이터를 확인할 수 없습니다. 다시 시도하세요." }
             finally { updating = false }
@@ -81,18 +82,18 @@ class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : Vie
             ?: draft.departure
         val edited = draft.copy(departure = plan)
         val saved = if (id == null) edited.toSchedule() else edited.toSchedule(id)
-        rows = app.schedules.save(saved, id == null)
+        app.schedules.save(saved, id == null)
         onSaved(saved)
     }
     fun simulatePreparationFailure(fail: Boolean) = runAction { demo.preparations.failRead = fail }
     fun restoreAlerts() = runAction { app.alerts.restore() }
     fun complete(id: String, date: LocalDate) = runAction { app.alerts.complete(id, date) }
     fun snooze(id: String, date: LocalDate) = runAction { app.alerts.snooze(id, date) }
-    fun remove(id: String, onRemoved: () -> Unit) = runAction(onRemoved) { rows = app.schedules.delete(id) }
+    fun remove(id: String, onRemoved: () -> Unit) = runAction(onRemoved) { app.schedules.delete(id) }
     fun connectivity(online: Boolean) = runAction {
         val wasOnline = demo.source.online()
         demo.source.connected.value = online
-        if (online && !wasOnline) app.refresh.refresh(rows, true)
+        if (online && !wasOnline) app.refresh.refresh(app.scheduleRows.value, true)
     }
     fun permission(allowed: Boolean) = runAction {
         demo.delivery.permission = AlarmAccess(allowed, allowed)

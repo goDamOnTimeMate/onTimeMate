@@ -56,6 +56,8 @@ adb shell am start -S -n com.godam.tm.dev/com.godam.tm.MainActivity --es scenari
 
 기능을 연결할 때 B의 계산·프리셋 버튼은 [ScheduleEditor](../app/src/main/java/com/godam/tm/ui/ScheduleFields.kt)의 `departureActions`에 배치한다. 적용한 값은 편집 중인 `ScheduleDraft`를 갱신하고, 일정 저장 버튼이 쓰기를 확정한다. C의 알림과 D의 준비물 본문은 [ScheduleDetail](../app/src/main/java/com/godam/tm/ui/ScheduleDetail.kt)이 전달하는 일정과 회차 날짜를 사용한다. A의 저장 경로는 `LocalScheduleServices.schedules`를 사용해야 일정과 알림 예약이 함께 갱신된다.
 
+홈·캘린더·상세는 같은 저장 환경의 `scheduleRows`를 구독한다. 모의 앱에서는 `AppContainer.scheduleRows`, 실저장 화면에서는 `LocalScheduleServices.scheduleRows`를 사용한다. 최초 조회는 셸이 수행하고 각 화면은 같은 목록에서 일정 ID와 회차를 찾는다. `schedules.save/delete/refresh` 성공 시 변경이 전파되므로 화면마다 목록을 재조회할 필요가 없다.
+
 ### B · 출발 계산과 캐시
 
 - [ ] **이동·출발 설정 → 이동시간 조회**에서 **30분 적용**이 보이는지 확인한다. 같은 화면에서 **오프라인 전환 → 이동시간 조회**를 눌러 **최근값 적용**을 확인한다. **직접 입력 (분)**에 `40`을 넣고 **직접 입력 적용**을 누르면 홈이 **권장 출발 08:30**으로 바뀐다. **이동·출발 설정 → 연결 복구 → 홈**으로 돌아오면 **08:40**으로 복구된다.

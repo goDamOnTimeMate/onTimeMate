@@ -8,6 +8,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -31,6 +32,38 @@ class SkeletonScenarioTest {
             tap("이동·출발 설정"); tap("연결 복구"); tap("홈")
             seen("권장 출발 08:40")
             assertFalse(context.getDatabasePath(BuildConfig.DATABASE_NAME).exists())
+        }
+    }
+    @Test fun homeCalendarAndDetailObserveTheSameStoreWithoutReloadingTheShell() {
+        start("NORMAL").use { activity ->
+            seen("권장 출발 08:40")
+            val original = com.godam.tm.demo.DemoData.schedule
+            val edited = original.copy(title = "공유된 강의")
+            activity.onActivity { current ->
+                val model = ViewModelProvider(current)[SkeletonModel::class.java]
+                runBlocking { model.app.schedules.save(edited, false) }
+            }
+            seen(edited.title)
+            tap("캘린더"); ui.onNodeWithText("09:30  ${edited.title}").performScrollTo().performClick()
+            seen(edited.title)
+            activity.onActivity { current ->
+                val model = ViewModelProvider(current)[SkeletonModel::class.java]
+                model.demo.source.durationSeconds = 600
+                runBlocking { model.app.refresh.refresh(model.app.scheduleRows.value, true) }
+            }
+            tap("홈"); seen("권장 출발 09:00")
+            tap("일정 상세"); seen(edited.title)
+            activity.onActivity { current ->
+                val model = ViewModelProvider(current)[SkeletonModel::class.java]
+                val beforeDelete = model.app.scheduleRows.value.single()
+                runBlocking {
+                    model.app.schedules.delete(edited.id)
+                    model.app.refresh.refresh(beforeDelete)
+                }
+            }
+            seen("해당 일정이 없습니다.")
+            tap("홈"); seen("오늘 남은 일정이 없습니다.")
+            tap("캘린더"); ui.onNodeWithText("09:30  ${edited.title}").assertDoesNotExist()
         }
     }
     @Test fun listErrorCanRetryAndEmptyHomeCanCreate() {
