@@ -57,4 +57,13 @@ class ScheduleFormTest {
         assertNotNull(form.copy(prepMinutes = "abc").error())
         assertNull(form.copy(travelMinutes = "").error())
     }
+
+    @Test fun blankOriginComesBackBlankWhenEditing() {
+        val saved = ScheduleForm.blank(monday, prefs).copy(title = "강의", travelMinutes = "20").toSchedule()
+        assertEquals("현재 위치", saved.departure?.route?.origin?.text)
+        val form = ScheduleForm.from(saved, emptyList(), prefs)
+        assertEquals("", form.origin.text)
+        // 그대로 다시 저장해도 같은 경로로 본다.
+        assertEquals(saved.departure, form.toSchedule().departure)
+    }
 }

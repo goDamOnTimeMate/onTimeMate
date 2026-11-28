@@ -63,7 +63,7 @@ internal data class ScheduleForm(
     private fun plan(): DeparturePlan? {
         val minutes = travelMinutes.trim().toIntOrNull()?.takeIf { it > 0 } ?: return null
         val route = RouteInput(
-            origin = origin.takeIf { it.text.isNotBlank() } ?: RoutePlace("현재 위치"),
+            origin = origin.takeIf { it.text.isNotBlank() } ?: RoutePlace(CURRENT_LOCATION),
             destination = place.takeIf { it.text.isNotBlank() } ?: RoutePlace(title.trim()),
             mode = mode,
         )
@@ -76,6 +76,8 @@ internal data class ScheduleForm(
     }
 
     companion object {
+        const val CURRENT_LOCATION = "현재 위치"
+
         fun blank(date: LocalDate, prefs: UserPreferences) = ScheduleForm(
             date = date,
             origin = prefs.origin,
@@ -92,7 +94,8 @@ internal data class ScheduleForm(
                 weekly = schedule.repeatMask != 0,
                 days = schedule.repeatMask,
                 place = plan?.route?.destination?.takeIf { it.text == schedule.location } ?: RoutePlace(schedule.location),
-                origin = plan?.route?.origin ?: prefs.origin,
+                // 출발지를 비워 저장한 일정은 "현재 위치"가 들어 있다. 입력 칸에는 다시 빈칸으로 보여 준다.
+                origin = plan?.route?.origin?.let { if (it.text == CURRENT_LOCATION && it.point == null) RoutePlace() else it } ?: prefs.origin,
                 mode = plan?.route?.mode ?: prefs.departure.mode,
                 travelMinutes = plan?.let { ((it.estimate.seconds + 59) / 60).toString() }.orEmpty(),
                 prepMinutes = (plan?.preparationMinutes ?: prefs.departure.preparationMinutes).toString(),
