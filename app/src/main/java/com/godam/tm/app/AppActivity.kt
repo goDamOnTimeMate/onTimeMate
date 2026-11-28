@@ -43,7 +43,7 @@ open class AppActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // 설정 앱에서 알림 권한을 바꾸고 돌아온 경우를 반영한다.
-        model.refreshAlerts()
+        // 알람 화면에서 체크한 준비물, 설정 앱에서 바꾼 알림 권한을 반영한다.
+        model.refresh()
     }
 }

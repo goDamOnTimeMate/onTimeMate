@@ -112,6 +112,17 @@ internal class AppModel(
 
     fun refreshAlerts() = launch("알림 상태를 확인하지 못했어요.") { services.alerts.restore() }
 
+    /**
+     * 화면으로 돌아올 때 호출한다. 잠금화면 알람처럼 다른 화면에서 체크한 준비물이나
+     * 설정 앱에서 바꾼 권한을 반영한다. 일정 목록은 이미 공용 StateFlow라 따로 읽지 않는다.
+     */
+    fun refresh() = launch("최신 상태를 불러오지 못했어요.") {
+        if (!loaded) return@launch
+        preparations = services.preparations.load()
+        tasks = services.tasks.load()
+        services.alerts.restore()
+    }
+
     private fun launch(failure: String, block: suspend () -> Unit) {
         if (busy) return
         busy = true
