@@ -94,7 +94,7 @@ private fun DepartureTimeline(occurrence: Occurrence, zone: ZoneId, edit: () -> 
         val travel = (plan.estimate.seconds + 59) / 60
         TimelineStep(occurrence.prepareAt(zone), zone, "준비 시작", "준비 ${plan.preparationMinutes}분", highlight = false)
         TimelineStep(occurrence.leaveAt(zone), zone, "출발", "${plan.route.mode.label}로 ${minutesLabel(travel)}" +
-            plan.route.origin.text.takeIf { it.isNotBlank() }?.let { " · $it 에서" }.orEmpty(), highlight = true)
+            plan.route.origin.text.takeIf { it.isNotBlank() }?.let { " · ${it}에서" }.orEmpty(), highlight = true)
         TimelineStep(occurrence.arrival(zone), zone, "도착", occurrence.schedule.location.ifBlank { occurrence.schedule.title },
             highlight = false, last = true)
     }

@@ -121,7 +121,7 @@ private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, close: () -
                 }
             }
             Spacer(Modifier.height(24.dp))
-            Checklist(model, id, day, Modifier.weight(1f))
+            Checklist(model, id, day, Modifier.weight(1f, fill = false))
         }
     }
 }
