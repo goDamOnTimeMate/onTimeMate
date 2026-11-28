@@ -114,21 +114,26 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
                         Text(schedule.location, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                if (plan != null && leave != null && prepare != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Text("${clockFormat.format(leave.atZone(zone))} 출발 · ${clockFormat.format(prepare.atZone(zone))}부터 준비",
-                        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-                    Text("${plan.route.mode.label} ${minutesLabel((plan.estimate.seconds + 59) / 60)} · 준비 ${plan.preparationMinutes}분",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
             }
             Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 12.dp)) {
                 val target = leave ?: next.arrival(zone)
                 val late = leave != null && leave <= now
                 Text(if (leave != null) "출발까지" else "도착까지", style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(if (late) "지금!" else remainingLabel(now, target), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold,
-                    color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                Text(if (late) "지금!" else remainingLabel(now, target), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
+                    color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, maxLines = 1)
+            }
+        }
+        // 출발·준비 시각은 오른쪽 숫자에 밀려 줄바꿈되지 않도록 카드 전체 폭을 쓴다.
+        if (plan != null && leave != null && prepare != null) {
+            Spacer(Modifier.height(10.dp))
+            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primaryContainer) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Text("${clockFormat.format(leave.atZone(zone))} 출발 · ${clockFormat.format(prepare.atZone(zone))}부터 준비",
+                        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("${plan.route.mode.label} ${minutesLabel((plan.estimate.seconds + 59) / 60)} · 준비 ${plan.preparationMinutes}분",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
             }
         }
         if (plan == null) {
