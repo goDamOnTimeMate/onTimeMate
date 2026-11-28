@@ -70,7 +70,7 @@ internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate, sel
             }
         }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (daily.isEmpty()) EmptyNote("  이 날은 일정이 없어요. + 버튼으로 바로 등록할 수 있어요.")
+            if (daily.isEmpty()) EmptyNote("이 날은 일정이 없어요. + 버튼으로 바로 등록할 수 있어요.")
             (if (showAll) daily else daily.take(PREVIEW)).forEach { occurrence ->
                 ScheduleRow(occurrence.schedule) { nav.open(Page.Detail(occurrence.schedule.id, day)) }
             }
@@ -111,7 +111,7 @@ private fun MonthGrid(rows: List<Schedule>, month: YearMonth, selected: LocalDat
     monthCells(month, sundayFirst).chunked(7).forEach { week ->
         Row(Modifier.fillMaxWidth()) {
             week.forEach { date ->
-                Box(Modifier.weight(1f).aspectRatio(0.9f).padding(2.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).aspectRatio(1.1f).padding(2.dp), contentAlignment = Alignment.Center) {
                     if (date != null) DayCell(date, rows.count { it.occursOn(date) }, date == selected, date == today) { select(date) }
                 }
             }

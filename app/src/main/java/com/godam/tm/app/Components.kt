@@ -28,7 +28,7 @@ internal fun PageBar(title: String, back: () -> Unit, actions: @Composable RowSc
 /** 탭 화면 맨 위의 큰 제목. */
 @Composable
 internal fun TabTitle(title: String, trailing: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         trailing()
     }

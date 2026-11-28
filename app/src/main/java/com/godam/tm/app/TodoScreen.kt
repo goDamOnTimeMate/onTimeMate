@@ -50,7 +50,7 @@ internal fun TodoScreen(model: AppModel) {
         item { TabTitle("할 일") { Text("남은 ${groups.overdue.size + groups.today.size + groups.later.size}개",
             color = MaterialTheme.colorScheme.onSurfaceVariant) } }
         item { AddTask(today, !model.busy) { name, day -> model.addTask(name, day) } }
-        if (model.tasks.isEmpty()) item { EmptyNote("  과제나 챙길 일을 적어 두면 홈에서도 함께 보여 드려요.") }
+        if (model.tasks.isEmpty()) item { EmptyNote("과제나 챙길 일을 적어 두면 홈에서도 함께 보여 드려요.") }
         section("기한 지난 할 일", groups.overdue, rows, today, model)
         section("오늘", groups.today, rows, today, model)
         section("다가오는 할 일", groups.later, rows, today, model)

@@ -18,7 +18,7 @@ internal fun EditScreen(model: AppModel, nav: Navigator, id: String, day: LocalD
     val prefs by model.prefs.collectAsState()
     val schedule = rows.find { it.id == id }
     if (schedule == null) {
-        Column { PageBar("일정 수정", nav.back); EmptyNote("  삭제된 일정이에요.") }
+        Column { PageBar("일정 수정", nav.back); EmptyNote("삭제된 일정이에요.") }
         return
     }
     val initial = remember(schedule) {
