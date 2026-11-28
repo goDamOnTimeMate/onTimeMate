@@ -31,17 +31,17 @@
   ```
 
 - [ ] **Device Manager**에서 API 36 에뮬레이터를 만들고 실행한다. USB 디버깅을 허용한 Android 8.0(API 26) 이상 실기기도 사용할 수 있다. **Build Variants → app → debug**를 선택하고 상단의 **app → 기기 선택 → Run ▶**을 누른다.
-- [ ] 홈에서 **onTimeMate · 모의 데이터**, **모바일 강의**, **권장 출발 08:40**, **준비도 50%**를 확인한다. 기본 시계는 서울 2026-11-27 08:00으로 고정돼 있다. 09:30 강의에서 이동 30분과 준비 20분을 빼면 08:40이다. 키 입력·서버 기동·실제 위치나 알림 권한 설정은 필요 없다.
+- [ ] 앱이 열리면 하단 탭 화면이 나온다. 역할별 확인은 **마이 → 개발용 모의 화면**에서 한다. 이 화면에서 **onTimeMate · 모의 데이터**, **모바일 강의**, **권장 출발 08:40**, **준비도 50%**를 확인한다. 기본 시계는 서울 2026-11-27 08:00으로 고정돼 있다. 09:30 강의에서 이동 30분과 준비 20분을 빼면 08:40이다. 키 입력·서버 기동·실제 위치나 알림 권한 설정은 필요 없다.
 
 다음 확인을 처음 상태에서 반복하려면 Android Studio에서 실행을 중지하고 Debug 앱을 다시 실행한다. 터미널에 `adb`가 잡혀 있다면 아래 한 줄로도 초기화할 수 있다. 개발 앱(`com.godam.tm.dev`) 프로세스가 다시 시작되면서 연습용으로 저장한 행이 초기화된다.
 
 ```sh
-adb shell am start -S -n com.godam.tm.dev/com.godam.tm.MainActivity --es scenario NORMAL
+adb shell am start -S -n com.godam.tm.dev/com.godam.tm.DemoActivity --es scenario NORMAL
 ```
 
 ## 3. 내 역할 확인하기
 
-아래 화면 확인은 2절의 기본 홈에서 시작한다. 단위 테스트는 에뮬레이터를 꺼도 실행할 수 있다. 명령이 성공하면 `app/build/reports/tests/testDebugUnitTest/index.html`에서 방금 실행한 클래스와 실패 0건을 확인한다.
+아래 화면 확인은 2절의 모의 데이터 화면(DemoActivity)에서 시작한다. 단위 테스트는 에뮬레이터를 꺼도 실행할 수 있다. 명령이 성공하면 `app/build/reports/tests/testDebugUnitTest/index.html`에서 방금 실행한 클래스와 실패 0건을 확인한다.
 
 ### A · 일정과 통합
 
