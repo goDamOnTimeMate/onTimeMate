@@ -19,12 +19,13 @@ internal fun RegisterSheet(model: AppModel, day: LocalDate, close: () -> Unit) {
     var form by remember(day) { mutableStateOf(ScheduleForm.blank(day, prefs)) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val dirty by rememberUpdatedState(form.title.isNotBlank() || form.place.text.isNotBlank())
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { target ->
+    // 처음에는 절반만 올려서 뒤의 캘린더가 보이게 하고, 끌어올리면 전체 입력 칸이 나온다.
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = false, confirmValueChange = { target ->
         if (target == SheetValue.Hidden && dirty) { confirmDiscard = true; false } else true
     })
 
     ModalBottomSheet(onDismissRequest = { if (dirty) confirmDiscard = true else close() }, sheetState = sheet) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding()
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("일정 등록", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             ScheduleFormFields(form, model.places, enabled = !model.busy, edit = { form = it }, showItems = true)
