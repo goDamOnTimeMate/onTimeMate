@@ -18,7 +18,8 @@ private val Light = lightColorScheme(
     primary = Coral, onPrimary = Color.White,
     primaryContainer = CoralSoft, onPrimaryContainer = Color(0xFF7A2410),
     secondary = Color(0xFF5B6470), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFEFF1F4), onSecondaryContainer = Color(0xFF2A3038),
+    // 선택된 칩·세그먼트 버튼 배경. 회색이면 선택 여부가 잘 안 보여서 연한 주황을 쓴다.
+    secondaryContainer = CoralSoft, onSecondaryContainer = Color(0xFF7A2410),
     tertiary = Color(0xFF2F7D5B), tertiaryContainer = Color(0xFFDDF3E8),
     background = Color(0xFFF8F7F5), surface = Color(0xFFF8F7F5),
     surfaceVariant = Color(0xFFF0EEEB), onSurface = Color(0xFF1D1B1A),
@@ -31,7 +32,7 @@ private val Light = lightColorScheme(
 private val Dark = darkColorScheme(
     primary = Color(0xFFFF8A6E), onPrimary = Color(0xFF4A1405),
     primaryContainer = Color(0xFF5C2213), onPrimaryContainer = Color(0xFFFFDBD1),
-    secondary = Color(0xFFBFC6D0), secondaryContainer = Color(0xFF353B43),
+    secondary = Color(0xFFBFC6D0), secondaryContainer = Color(0xFF5C2213), onSecondaryContainer = Color(0xFFFFDBD1),
     tertiary = Color(0xFF8FD3B1), tertiaryContainer = Color(0xFF1F4A37),
     background = Color(0xFF151312), surface = Color(0xFF151312),
     surfaceVariant = Color(0xFF2A2624), onSurface = Color(0xFFEDE7E4),
