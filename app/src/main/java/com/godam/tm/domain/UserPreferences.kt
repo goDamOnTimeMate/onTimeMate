@@ -1,6 +1,6 @@
 package com.godam.tm.domain
 
-/** Zero/transit preserves the behavior of existing schedules without a departure plan. */
+// 출발 계획이 없던 기존 일정은 준비 0분, 대중교통으로 본다.
 data class DepartureDefaults(val preparationMinutes: Int = 0, val mode: TravelMode = TravelMode.TRANSIT) {
     init { require(preparationMinutes >= 0) }
 }
@@ -13,6 +13,14 @@ enum class NotificationTone(val label: String, val title: String) {
 data class UserPreferences(
     val departure: DepartureDefaults = DepartureDefaults(20),
     val notificationTone: NotificationTone = NotificationTone.FRIENDLY,
+    val nickname: String = "담님",
+    /** 새 일정의 출발지. 비어 있으면 일정마다 직접 입력한다. */
+    val origin: RoutePlace = RoutePlace(),
+    val alertsEnabled: Boolean = true,
+    /** 알림에 반응이 없으면 5분 뒤 한 번 더 울린다. */
+    val remindAgain: Boolean = true,
+    val weekStartsOnSunday: Boolean = true,
+    val permissionsShown: Boolean = false,
 )
 
 interface PreferencesStore {
