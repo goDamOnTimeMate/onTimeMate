@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- 출발 알림: 알림 표시, 정확한 시각 예약, 잠금화면 전체 화면, 재부팅 후 다시 예약 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
@@ -6,7 +7,7 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 
-    <application android:name=".TmApplication" android:label="onTimeMate" android:allowBackup="false"
+    <application android:name=".TmApplication" android:label="onTimeMate" android:icon="@mipmap/ic_launcher" android:allowBackup="false"
         android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
@@ -16,7 +17,7 @@
         </activity>
         <activity android:name=".LocalScheduleActivity" android:exported="false"/>
         <activity android:name=".alarm.AlarmActivity" android:exported="false"
-            android:showWhenLocked="true" android:turnScreenOn="true"
+            android:showWhenLocked="true" android:turnScreenOn="true" tools:targetApi="27"
             android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTask"/>
 
         <receiver android:name=".alarm.AlarmReceiver" android:exported="false"/>
