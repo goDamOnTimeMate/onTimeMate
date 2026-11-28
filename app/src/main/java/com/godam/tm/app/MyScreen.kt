@@ -64,11 +64,12 @@ internal fun MyScreen(model: AppModel, nav: Navigator) {
         }
         Spacer(Modifier.height(16.dp))
         Panel(Modifier.padding(horizontal = 16.dp)) {
-            MenuRow(Icons.Filled.Settings, "설정", "기본 준비시간, 알림, 캘린더") { nav.open(Page.Settings) }
-            MenuRow(Icons.Filled.Lock, "실행 권한", if (alerts.access.allowed) "알림 허용됨" else "알림이 꺼져 있어요") { nav.open(Page.Permissions) }
-            MenuRow(Icons.Filled.Email, "건의사항", "불편한 점이나 바라는 기능") { nav.open(Page.Suggestion) }
+            MenuRow(Icons.Filled.Settings, "설정", "준비시간 · 알림 · 캘린더", accent = false) { nav.open(Page.Settings) }
+            MenuRow(Icons.Filled.Lock, "실행 권한", if (alerts.access.allowed) "알림 허용됨" else "알림 꺼짐",
+                accent = !alerts.access.allowed) { nav.open(Page.Permissions) }
+            MenuRow(Icons.Filled.Email, "건의사항", accent = false) { nav.open(Page.Suggestion) }
             if (BuildConfig.DEBUG) {
-                MenuRow(Icons.Filled.Build, "개발용 모의 화면", "역할별 모의 데이터와 실패 시나리오") {
+                MenuRow(Icons.Filled.Build, "개발용 모의 화면", "Debug", accent = false) {
                     context.startActivity(Intent().setClassName(context, "com.godam.tm.DemoActivity"))
                 }
             }
@@ -92,15 +93,18 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-internal fun MenuRow(icon: ImageVector?, title: String, detail: String? = null, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+internal fun MenuRow(icon: ImageVector?, title: String, detail: String? = null, trailing: (@Composable () -> Unit)? = null,
+                     accent: Boolean = true, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(14.dp))
         }
-        Text(title, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+        Text(title, Modifier.weight(1f), fontWeight = FontWeight.Medium, maxLines = 1)
         if (trailing != null) trailing() else {
-            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+            // 설정값은 주황으로 강조하고, 마이 메뉴의 설명은 회색으로 둔다.
+            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                color = if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
         }
     }
