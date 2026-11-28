@@ -96,6 +96,8 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
     val items = model.preparations.forSchedule(schedule.id)
     val summary = model.preparations.summary(schedule.id, next.day)
     var checklistOpen by rememberSaveable(schedule.id, next.day.toString()) { mutableStateOf(false) }
+    val alerts by model.alerts.collectAsState()
+    val departed = alerts.entries.any { it.scheduleId == schedule.id && it.day == next.day && it.phase == AlarmPhase.DEPARTED }
 
     Panel(Modifier.clickable(onClick = open)) {
         Row(verticalAlignment = Alignment.Top) {
@@ -118,10 +120,17 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
             Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 12.dp)) {
                 val target = leave ?: next.arrival(zone)
                 val late = leave != null && leave <= now
-                Text(if (leave != null) "출발까지" else "도착까지", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(if (late) "지금!" else remainingLabel(now, target), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
-                    color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, maxLines = 1)
+                if (departed) {
+                    // 이미 "지금 출발했어요"를 눌렀다면 남은 시간 대신 도착 시각까지 남은 시간을 차분하게 보여 준다.
+                    Text("출발 완료", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+                    Text("도착까지 ${remainingLabel(now, next.arrival(zone))}", fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.tertiary, maxLines = 1)
+                } else {
+                    Text(if (leave != null) "출발까지" else "도착까지", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (late) "지금!" else remainingLabel(now, target), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
+                        color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, maxLines = 1)
+                }
             }
         }
         // 출발·준비 시각은 오른쪽 숫자에 밀려 줄바꿈되지 않도록 카드 전체 폭을 쓴다.
