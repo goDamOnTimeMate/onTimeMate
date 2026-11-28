@@ -14,6 +14,3 @@ import java.time.LocalDate
 @Composable internal fun PermissionScreen(model: AppModel, nav: Navigator) {
     androidx.compose.runtime.LaunchedEffect(Unit) { model.updatePrefs { it.copy(permissionsShown = true) }; nav.back() }
 }
-@Composable internal fun RegisterSheet(model: AppModel, day: LocalDate, close: () -> Unit) {
-    androidx.compose.runtime.LaunchedEffect(Unit) { close() }
-}
