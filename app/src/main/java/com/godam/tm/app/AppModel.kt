@@ -1,0 +1,123 @@
+package com.godam.tm.app
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.godam.tm.data.LocalScheduleServices
+import com.godam.tm.data.SharedPreferenceStore
+import com.godam.tm.domain.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDate
+
+/** 하단 탭 화면들이 함께 쓰는 상태. 일정 목록은 저장소의 StateFlow를 그대로 구독한다. */
+internal class AppModel(
+    private val services: LocalScheduleServices,
+    private val settings: SharedPreferenceStore,
+    val places: PlaceSearch,
+    val clock: Clock,
+) : ViewModel() {
+    val rows: StateFlow<List<Schedule>> = services.scheduleRows
+    val prefs: StateFlow<UserPreferences> = settings.state
+    val alerts get() = services.alerts.state
+
+    var preparations by mutableStateOf(PreparationData()); private set
+    var tasks by mutableStateOf(emptyList<TaskItem>()); private set
+    var draft by mutableStateOf(""); private set
+    var loaded by mutableStateOf(false); private set
+    var busy by mutableStateOf(false); private set
+    /** 화면 아래 스낵바로 한 번 보여 주고 지운다. */
+    var message by mutableStateOf<String?>(null)
+
+    init { load() }
+
+    fun today(): LocalDate = LocalDate.now(clock)
+
+    fun load() = launch("일정을 불러오지 못했어요. 다시 시도해 주세요.") {
+        services.schedules.load()
+        preparations = services.preparations.load()
+        tasks = services.tasks.load()
+        draft = services.drafts.load()
+        services.alerts.restore()
+        loaded = true
+    }
+
+    /** 일정과 준비물 이름을 함께 저장한다. 준비물은 일정이 먼저 있어야 저장할 수 있다. */
+    fun saveSchedule(schedule: Schedule, isNew: Boolean, items: List<String>, done: (Schedule) -> Unit = {}) =
+        launch("일정을 저장하지 못했어요. 입력을 확인해 주세요.") {
+            services.schedules.save(schedule, isNew)
+            val wanted = items.map(String::trim).filter(String::isNotEmpty).distinct()
+            val existing = preparations.forSchedule(schedule.id)
+            existing.filter { it.name !in wanted }.forEach { services.preparations.delete(it.id) }
+            wanted.filter { name -> existing.none { it.name == name } }.forEach {
+                services.preparations.save(PreparationItem(scheduleId = schedule.id, name = it), true)
+            }
+            preparations = services.preparations.load()
+            services.alerts.refreshPreparations()
+            message = if (isNew) "일정을 등록했어요." else "일정을 수정했어요."
+            done(schedule)
+        }
+
+    fun deleteSchedule(id: String, done: () -> Unit = {}) = launch("일정을 삭제하지 못했어요.") {
+        services.schedules.delete(id)
+        preparations = services.preparations.load()
+        tasks = services.tasks.load()
+        message = "일정을 삭제했어요."
+        done()
+    }
+
+    fun togglePreparation(item: PreparationItem, day: LocalDate) = launch("준비물 상태를 바꾸지 못했어요.") {
+        preparations = services.preparations.setChecked(item.id, day, !preparations.isChecked(item.id, day))
+        services.alerts.refreshPreparations()
+    }
+
+    fun addTask(name: String, day: LocalDate, scheduleId: String? = null) = launch("할 일을 추가하지 못했어요.") {
+        tasks = services.tasks.save(TaskItem(day = day, name = name.trim(), scheduleId = scheduleId), true)
+    }
+
+    fun toggleTask(task: TaskItem) = launch("할 일 상태를 바꾸지 못했어요.") {
+        tasks = services.tasks.setCompleted(task.id, !task.completed)
+    }
+
+    fun deleteTask(task: TaskItem) = launch("할 일을 삭제하지 못했어요.") {
+        tasks = services.tasks.delete(task.id)
+    }
+
+    fun saveDraft(content: String, done: () -> Unit = {}) = launch("건의 내용을 저장하지 못했어요.") {
+        draft = services.drafts.save(content)
+        done()
+    }
+
+    fun updatePrefs(change: (UserPreferences) -> UserPreferences) = launch("설정을 저장하지 못했어요.") {
+        settings.save(change(settings.now()))
+        // 알림을 끄고 켜면 예약도 다시 맞춘다.
+        services.alerts.restore()
+    }
+
+    fun snooze(id: String, day: LocalDate) = launch("알림을 다시 예약하지 못했어요.") {
+        services.alerts.snooze(id, day)
+        message = "5분 뒤에 다시 알려 드릴게요."
+    }
+
+    fun complete(id: String, day: LocalDate) = launch("출발 기록을 남기지 못했어요.") {
+        services.alerts.complete(id, day)
+        message = "잘 다녀오세요!"
+    }
+
+    fun refreshAlerts() = launch("알림 상태를 확인하지 못했어요.") { services.alerts.restore() }
+
+    private fun launch(failure: String, block: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        viewModelScope.launch {
+            try { block() }
+            catch (cancel: CancellationException) { throw cancel }
+            catch (_: Exception) { message = failure }
+            finally { busy = false }
+        }
+    }
+}
