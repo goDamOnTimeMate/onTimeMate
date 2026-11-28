@@ -1,0 +1,49 @@
+package com.godam.tm.app
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.godam.tm.DetailLink
+import com.godam.tm.TmApplication
+import com.godam.tm.data.GeocoderPlaceSearch
+import com.godam.tm.scheduleDetailLink
+import com.godam.tm.ui.TmTheme
+
+/** 하단 탭 앱의 진입점. 알림에서 들어오면 해당 일정 상세를 바로 연다. */
+open class AppActivity : ComponentActivity() {
+    private val model by viewModels<AppModel> {
+        viewModelFactory {
+            initializer {
+                val app = application as TmApplication
+                AppModel(app.localSchedules, app.preferences, GeocoderPlaceSearch(app), app.clock)
+            }
+        }
+    }
+    private var link by mutableStateOf<DetailLink?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        if (savedInstanceState == null) link = intent.scheduleDetailLink()
+        setContent { TmTheme { AppShell(model, link, consumeLink = { link = null }) } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.scheduleDetailLink()?.let { link = it }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 설정 앱에서 알림 권한을 바꾸고 돌아온 경우를 반영한다.
+        model.refreshAlerts()
+    }
+}
