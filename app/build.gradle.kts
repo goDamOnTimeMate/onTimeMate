@@ -25,6 +25,7 @@ android {
                 matchingFallbacks += "release"
             }
             sourceSets.getByName(name).java.srcDir("src/release/java")
+            sourceSets.getByName(name).manifest.srcFile("src/release/AndroidManifest.xml")
         }
     }
     buildFeatures { compose = true; buildConfig = true }
