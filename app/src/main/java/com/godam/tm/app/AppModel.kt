@@ -11,6 +11,8 @@ import com.godam.tm.domain.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.LocalDate
 
@@ -32,6 +34,10 @@ internal class AppModel(
     var busy by mutableStateOf(false); private set
     /** 화면 아래 스낵바로 한 번 보여 주고 지운다. */
     var message by mutableStateOf<String?>(null)
+
+    // init보다 먼저 선언해야 한다. 아래 load()가 바로 이 큐를 쓴다.
+    private val queue = Mutex()
+    private var running = 0
 
     init { load() }
 
@@ -123,14 +129,19 @@ internal class AppModel(
         services.alerts.restore()
     }
 
+    /**
+     * 저장 작업은 한 번에 하나씩 순서대로 처리한다. 앞 작업이 끝나기 전에 들어온 요청도 버리지 않는다.
+     * (예전에는 busy일 때 무시해서, 할 일을 빠르게 두 개 넣으면 두 번째가 사라졌다.)
+     * 같은 요청이 두 번 들어가면 안 되는 저장 버튼은 화면에서 busy 동안 막는다.
+     */
     private fun launch(failure: String, block: suspend () -> Unit) {
-        if (busy) return
+        running++
         busy = true
         viewModelScope.launch {
-            try { block() }
+            try { queue.withLock { block() } }
             catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) { message = failure }
-            finally { busy = false }
+            finally { running--; busy = running > 0 }
         }
     }
 }
