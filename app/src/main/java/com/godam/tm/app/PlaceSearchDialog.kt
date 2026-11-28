@@ -25,7 +25,9 @@ import androidx.compose.ui.window.DialogProperties
 import com.godam.tm.domain.PlaceMatch
 import com.godam.tm.domain.PlaceSearch
 import com.godam.tm.domain.RoutePlace
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** 장소 검색 화면. 등록 시트 위에서도 열 수 있게 전체 화면 대화상자로 띄운다. */
@@ -49,9 +51,15 @@ internal fun PlaceSearchDialog(title: String, initial: String, search: PlaceSear
             finally { loading = false }
         }
     }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        // 대화상자 창이 붙기 전에 요청하면 포커스가 들어가지 않아 키 입력이 뒤 화면으로 간다.
+        delay(150)
+        focus.requestFocus()
+        keyboard?.show()
+    }
 
-    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                 PageBar(title, dismiss)
