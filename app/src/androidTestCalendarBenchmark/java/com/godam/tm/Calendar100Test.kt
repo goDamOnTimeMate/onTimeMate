@@ -40,8 +40,8 @@ class Calendar100Test {
     private fun entry(title: String) = "${timeLabel(probe.startMinute)}  $title"
     private fun verify(rows: List<Schedule>) = assertEquals(expected.sortedBy { it.id }, rows.sortedBy { it.id })
     private fun report(name: String, value: String) = runner.sendStatus(2, Bundle().apply { putString(name, value) })
-    private fun launch(link: Boolean = false): ActivityScenario<MainActivity> {
-        val intent = Intent(app, MainActivity::class.java)
+    private fun launch(link: Boolean = false): ActivityScenario<LocalScheduleActivity> {
+        val intent = Intent(app, LocalScheduleActivity::class.java)
         if (link) intent.putExtra("scheduleId", probe.id).putExtra("day", day.toString())
         return ActivityScenario.launch(intent)
     }
@@ -125,7 +125,7 @@ class Calendar100Test {
 }
 
 /** Drive the normal Compose handlers on the real display clock. No Compose test clock or production probes. */
-private class Screen(private val scenario: ActivityScenario<MainActivity>) {
+private class Screen(private val scenario: ActivityScenario<LocalScheduleActivity>) {
     private fun View.composeRoot(): RootForTest? {
         if (this is RootForTest) return this
         if (this is ViewGroup) for (i in 0 until childCount) getChildAt(i).composeRoot()?.let { return it }

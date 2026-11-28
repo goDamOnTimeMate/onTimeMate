@@ -1,3 +1,5 @@
 package com.godam.tm
 
-class MainActivity : LocalScheduleActivity()
+import com.godam.tm.app.AppActivity
+
+class MainActivity : AppActivity()

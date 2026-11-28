@@ -1,36 +1,5 @@
 package com.godam.tm
 
-import android.content.Intent
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.viewModels
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import com.godam.tm.demo.DemoGraph
-import com.godam.tm.demo.DemoScenario
-import androidx.compose.runtime.*
-import com.godam.tm.ui.TmTheme
+import com.godam.tm.app.AppActivity
 
-class MainActivity : ComponentActivity() {
-    private val model by viewModels<SkeletonModel> {
-        viewModelFactory {
-            initializer {
-                val scenario = DemoScenario.entries.find { it.name == intent.getStringExtra("scenario") }
-                    ?: DemoScenario.NORMAL
-                SkeletonModel(DemoGraph(scenario = scenario))
-            }
-        }
-    }
-    private var link by mutableStateOf<DetailLink?>(null)
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        link = intent.scheduleDetailLink()
-    }
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) link = intent.scheduleDetailLink()
-        setContent { TmTheme { SkeletonShell(model, link, { link = null }, ::finish) } }
-    }
-}
-
+class MainActivity : AppActivity()

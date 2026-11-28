@@ -16,8 +16,8 @@ import org.junit.Test
 class SkeletonScenarioTest {
     @get:Rule val ui = createEmptyComposeRule()
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
-    private fun intent() = Intent(context, MainActivity::class.java)
-    private fun start(scenario: String) = ActivityScenario.launch<MainActivity>(intent().putExtra("scenario", scenario))
+    private fun intent() = Intent(context, DemoActivity::class.java)
+    private fun start(scenario: String) = ActivityScenario.launch<DemoActivity>(intent().putExtra("scenario", scenario))
     private fun tap(text: String) = ui.onNodeWithText(text).performClick()
     private fun seen(text: String) {
         ui.waitUntil(8000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
@@ -119,7 +119,7 @@ class SkeletonScenarioTest {
         }
     }
     @Test fun coldNotificationReturnsToHomeAndInvalidOccurrenceIsSafe() {
-        ActivityScenario.launch<MainActivity>(intent().putExtra("scheduleId","s1").putExtra("day","2026-11-28")).use { activity ->
+        ActivityScenario.launch<DemoActivity>(intent().putExtra("scheduleId","s1").putExtra("day","2026-11-28")).use { activity ->
             seen("해당 일정이 없습니다.")
             activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             seen("출발까지 40분")
