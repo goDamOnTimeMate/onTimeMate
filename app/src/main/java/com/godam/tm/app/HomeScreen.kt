@@ -91,7 +91,8 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
     val schedule = next.schedule
     val zone = model.clock.zone
     val plan = schedule.departure
-    val leave = next.departure(zone)
+    val leave = next.leaveAt(zone)
+    val prepare = next.prepareAt(zone)
     val items = model.preparations.forSchedule(schedule.id)
     val summary = model.preparations.summary(schedule.id, next.day)
     var checklistOpen by rememberSaveable(schedule.id, next.day.toString()) { mutableStateOf(false) }
@@ -113,10 +114,10 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
                         Text(schedule.location, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                if (plan != null && leave != null) {
+                if (plan != null && leave != null && prepare != null) {
                     Spacer(Modifier.height(8.dp))
-                    Text("권장 출발 ${clockFormat.format(leave.atZone(zone))}", fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary)
+                    Text("${clockFormat.format(leave.atZone(zone))} 출발 · ${clockFormat.format(prepare.atZone(zone))}부터 준비",
+                        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                     Text("${plan.route.mode.label} ${minutesLabel((plan.estimate.seconds + 59) / 60)} · 준비 ${plan.preparationMinutes}분",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

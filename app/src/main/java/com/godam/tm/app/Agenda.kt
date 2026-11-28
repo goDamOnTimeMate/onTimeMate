@@ -12,7 +12,10 @@ import kotlin.math.*
 /** 반복 일정은 날짜마다 한 번씩 펼쳐서 다룬다. */
 internal data class Occurrence(val schedule: Schedule, val day: LocalDate) {
     fun arrival(zone: ZoneId): Instant = arrivalAt(day, schedule.startMinute, zone)
-    fun departure(zone: ZoneId): Instant? = schedule.departure?.let { departureAt(day, schedule.startMinute, zone, it) }
+    /** 준비를 시작해야 하는 시각. 출발 알림도 이때 울린다. */
+    fun prepareAt(zone: ZoneId): Instant? = schedule.departure?.let { departureAt(day, schedule.startMinute, zone, it) }
+    /** 집을 나서야 하는 시각 (도착 - 이동 시간). */
+    fun leaveAt(zone: ZoneId): Instant? = schedule.departure?.let { arrival(zone).minusSeconds(it.estimate.seconds) }
 }
 
 internal fun List<Schedule>.on(day: LocalDate): List<Occurrence> =
