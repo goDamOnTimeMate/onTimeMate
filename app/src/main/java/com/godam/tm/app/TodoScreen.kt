@@ -45,10 +45,12 @@ internal fun TodoScreen(model: AppModel) {
     val groups = model.tasks.grouped(today)
     var showDone by rememberSaveable { mutableStateOf(false) }
 
+    Column(Modifier.fillMaxSize()) {
+    // 제목은 다른 탭과 같은 여백을 쓰도록 목록 밖에 둔다.
+    TabTitle("할 일") { Text("남은 ${groups.overdue.size + groups.today.size + groups.later.size}개",
+        color = MaterialTheme.colorScheme.onSurfaceVariant) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { TabTitle("할 일") { Text("남은 ${groups.overdue.size + groups.today.size + groups.later.size}개",
-            color = MaterialTheme.colorScheme.onSurfaceVariant) } }
         item { AddTask(today, !model.busy) { name, day -> model.addTask(name, day) } }
         if (model.tasks.isEmpty()) item { EmptyNote("과제나 챙길 일을 적어 두면 홈에서도 함께 보여 드려요.") }
         section("기한 지난 할 일", groups.overdue, rows, today, model)
@@ -64,6 +66,7 @@ internal fun TodoScreen(model: AppModel) {
             }
             if (showDone) taskItems(groups.done, rows, today, model)
         }
+    }
     }
 }
 
