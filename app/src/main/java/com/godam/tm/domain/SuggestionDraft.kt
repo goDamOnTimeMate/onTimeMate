@@ -1,6 +1,6 @@
 package com.godam.tm.domain
 
-/** Local drafts only. No submission contract until the team selects a receiver. */
+/** 기기에 저장하는 초안만 다룬다. 받는 곳이 정해지면 전송을 붙인다. */
 interface SuggestionDraftStore {
     suspend fun load(): String
     suspend fun save(content: String): String

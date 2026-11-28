@@ -5,7 +5,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 
-/** A recurring row is a series; occurrence dates are derived, never copied into the DB. */
+/** 반복 일정은 한 줄로 저장하고, 날짜별 회차는 계산해서 쓴다. DB에 회차를 복사하지 않는다. */
 data class Schedule(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
@@ -54,7 +54,7 @@ fun validationError(title: String, date: LocalDate, start: Int, end: Int, locati
 
 fun timeLabel(minute: Int): String = "%02d:%02d".format(minute / 60, minute % 60)
 
-/** Home includes unplanned schedules and never presents tomorrow as today's next one. */
+/** 출발 계획이 없는 일정도 포함한다. 내일 일정을 오늘의 다음 일정으로 보여 주지 않는다. */
 fun nextTodaySchedule(rows: List<Schedule>, now: Instant, zone: ZoneId): Schedule? {
     val today = now.atZone(zone).toLocalDate()
     return rows.asSequence().filter { it.occursOn(today) && arrivalAt(today, it.startMinute, zone) >= now }

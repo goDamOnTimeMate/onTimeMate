@@ -10,7 +10,7 @@ interface PlaceSearch {
 }
 
 interface TravelTimeSource {
-    /** A positive duration in seconds. Failures and coroutine cancellation must propagate. */
+    /** 이동 시간(초, 0보다 큼). 실패나 취소는 그대로 위로 던진다. */
     suspend fun seconds(route: RouteQuery): Long
 }
 

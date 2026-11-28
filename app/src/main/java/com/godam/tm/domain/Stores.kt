@@ -7,7 +7,7 @@ interface ScheduleStore {
     suspend fun save(schedule: Schedule, isNew: Boolean): List<Schedule>
     suspend fun delete(id: String): List<Schedule>
 
-    /** Atomically refresh only an unchanged row; return null after concurrent edit/deletion. */
+    /** 그사이 바뀌지 않은 일정만 갱신한다. 다른 곳에서 고치거나 지웠다면 null. */
     suspend fun refresh(original: Schedule, estimate: TravelEstimate): Schedule?
 }
 
@@ -18,7 +18,7 @@ interface FavoriteStore {
 }
 
 interface EstimateCache {
-    /** Only the same coordinates and travel mode, at most 10 minutes old, may be offered. */
+    /** 같은 좌표·같은 이동 수단이고 10분 이내에 받은 값만 다시 쓴다. */
     suspend fun recent(route: RouteQuery, now: Instant): TravelEstimate?
     suspend fun remember(route: RouteQuery, estimate: TravelEstimate)
 }

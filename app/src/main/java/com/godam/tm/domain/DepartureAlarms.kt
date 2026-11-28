@@ -40,7 +40,7 @@ interface AlarmStore {
     suspend fun remove(scheduleId: String, day: LocalDate)
 }
 
-/** One pending OS alarm and one visible notification per schedule, regardless of occurrence. */
+/** 일정 하나에 대기 중인 OS 알람 하나, 보이는 알림 하나만 둔다. (회차와 상관없이) */
 interface AlarmDelivery {
     fun access(): AlarmAccess
     fun replace(alarm: DepartureAlarm)
@@ -57,7 +57,7 @@ interface DepartureAlerts {
     suspend fun refreshPreparations()
 }
 
-/** Serializes schedule writes, alarm delivery and actions. DB commits survive OS scheduling failure. */
+/** 일정 저장, 알림 전달, 버튼 동작을 한 줄로 세운다. OS 예약이 실패해도 DB에 저장한 일정은 남는다. */
 class DepartureAlarms(
     private val schedules: ScheduleStore,
     private val records: AlarmStore,
@@ -84,7 +84,7 @@ class DepartureAlarms(
     }
 
     private suspend fun <T> mutate(changedId: String?, action: suspend () -> T): T = mutex.withLock {
-        // Cancellation after a DB commit must not strand an old OS alarm.
+        // DB 저장 뒤에 취소돼도 예전 OS 알람이 남지 않게 끝까지 정리한다.
         withContext(NonCancellable) {
             val result = action()
             safely { reconcile(changedId) }
@@ -133,7 +133,7 @@ class DepartureAlarms(
         }
     }
 
-    /** Receiver tokens invalidate replaced/cancelled alarms, including broadcasts already in flight. */
+    /** 토큰이 다르면 이미 바뀌었거나 취소된 알람이다. 이미 출발한 브로드캐스트도 여기서 걸러진다. */
     suspend fun deliver(id: String, token: String) = mutex.withLock {
         safely {
             val schedule = schedules.load().find { it.id == id } ?: return@safely
@@ -189,7 +189,7 @@ class DepartureAlarms(
                 val old = saved.find { it.day == occurrence }
                 val departure = departureAt(occurrence, schedule.startMinute, clock.zone, schedule.departure)
                 val trigger = old?.trigger ?: maxOf(departure, now.plusSeconds(1))
-                // Foreground reconciliation must not consume an alarm whose receiver is just starting.
+                // 리시버가 막 시작된 알람을 앱 화면 쪽 정리가 먼저 처리해 버리지 않게 한다.
                 val expired = if (old != null) old.trigger <= (if (discardPast) now else now.minusSeconds(60)) else departure <= now
                 when {
                     old != null && old.phase != AlarmPhase.WAITING -> Unit

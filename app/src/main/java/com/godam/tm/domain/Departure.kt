@@ -24,7 +24,7 @@ data class GeoPoint(val latitude: Double, val longitude: Double) {
     }
 }
 
-/** A selected map result has a provider timestamp. User coordinates and device fixes do not. */
+/** 지도 검색 결과에는 받은 시각이 붙는다. 직접 입력한 좌표나 기기 위치에는 없다. */
 data class RoutePlace(
     val text: String = "",
     val point: GeoPoint? = null,

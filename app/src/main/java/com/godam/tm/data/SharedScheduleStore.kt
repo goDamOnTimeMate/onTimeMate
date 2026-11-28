@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Publish in storage order, including when a read overlaps a save or a departure refresh. */
+/** 저장한 순서대로 목록을 내보낸다. 읽기와 저장, 출발 갱신이 겹쳐도 순서가 뒤집히지 않는다. */
 internal class SharedScheduleStore(private val store: ScheduleStore) : ScheduleStore {
     private val mutex = Mutex()
     private val snapshot = MutableStateFlow(emptyList<Schedule>())
@@ -25,7 +25,7 @@ internal class SharedScheduleStore(private val store: ScheduleStore) : ScheduleS
     }
 
     override suspend fun refresh(original: Schedule, estimate: TravelEstimate): Schedule? = mutex.withLock {
-        // A background refresh may arrive before the first screen has loaded the list.
+        // 화면이 목록을 처음 읽기 전에 백그라운드 갱신이 먼저 올 수 있다.
         val current = snapshot.value
         val rows = if (current.any { it.id == original.id }) current else store.load()
         val updated = store.refresh(original, estimate)

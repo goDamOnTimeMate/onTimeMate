@@ -9,7 +9,7 @@ data class PreparationItem(val id: String = UUID.randomUUID().toString(), val sc
 
 fun preparationNameError(name: String): String? = checklistNameError(name, "준비물")
 
-/** Item names belong to the series; a check belongs only to one occurrence. */
+/** 준비물 이름은 반복 일정 전체에, 체크는 그날 하루에만 속한다. */
 data class PreparationCheck(val itemId: String, val day: LocalDate)
 data class PreparationData(val items: List<PreparationItem> = emptyList(), val checked: Set<PreparationCheck> = emptySet()) {
     fun forSchedule(id: String) = items.filter { it.scheduleId == id }
@@ -32,7 +32,7 @@ data class PreparationSummary(val total: Int?, val completed: Int = 0) {
     }
 }
 
-/** Alarm delivery needs read access only; UI mutations use the store contract. */
+/** 알림 쪽은 읽기만 하고, 수정은 화면에서 PreparationStore로 한다. */
 fun interface PreparationReader { suspend fun load(): PreparationData }
 interface PreparationStore : PreparationReader {
     suspend fun save(item: PreparationItem, isNew: Boolean): PreparationData

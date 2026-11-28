@@ -9,7 +9,7 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 
-/** All adapters share one IO/transaction boundary for the existing database. */
+/** 모든 저장소가 하나의 DB 잠금과 IO 스레드를 같이 쓴다. */
 class DatabaseAccess(
     private val database: ScheduleDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
