@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import java.time.LocalDate
 
 // 아래 화면은 하나씩 구현하면서 이 파일에서 지운다.
-@Composable internal fun MyScreen(model: AppModel, nav: Navigator) = Text("마이")
 @Composable internal fun SettingsScreen(model: AppModel, nav: Navigator) = Text("설정")
 @Composable internal fun SuggestionScreen(model: AppModel, nav: Navigator) = Text("건의")
 @Composable internal fun PermissionScreen(model: AppModel, nav: Navigator) {
