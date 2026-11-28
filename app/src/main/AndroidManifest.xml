@@ -8,5 +8,9 @@
             </intent-filter>
         </activity>
         <activity android:name=".LocalScheduleActivity" android:exported="false"/>
+        <activity android:name=".alarm.AlarmActivity" android:exported="false"
+            android:showWhenLocked="true" android:turnScreenOn="true"
+            android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTask"/>
+
     </application>
 </manifest>

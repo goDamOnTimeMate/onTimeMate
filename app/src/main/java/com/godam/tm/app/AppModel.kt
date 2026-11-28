@@ -98,14 +98,16 @@ internal class AppModel(
         services.alerts.restore()
     }
 
-    fun snooze(id: String, day: LocalDate) = launch("알림을 다시 예약하지 못했어요.") {
+    fun snooze(id: String, day: LocalDate, done: () -> Unit = {}) = launch("알림을 다시 예약하지 못했어요.") {
         services.alerts.snooze(id, day)
         message = "5분 뒤에 다시 알려 드릴게요."
+        done()
     }
 
-    fun complete(id: String, day: LocalDate) = launch("출발 기록을 남기지 못했어요.") {
+    fun complete(id: String, day: LocalDate, done: () -> Unit = {}) = launch("출발 기록을 남기지 못했어요.") {
         services.alerts.complete(id, day)
         message = "잘 다녀오세요!"
+        done()
     }
 
     fun refreshAlerts() = launch("알림 상태를 확인하지 못했어요.") { services.alerts.restore() }
