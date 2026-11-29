@@ -51,6 +51,9 @@ internal fun SettingsScreen(model: AppModel, nav: Navigator) {
                 MenuRow(Icons.Filled.Notifications, "출발 알림", trailing = {
                     Switch(prefs.alertsEnabled, { on -> model.updatePrefs { it.copy(alertsEnabled = on) } })
                 }) { model.updatePrefs { it.copy(alertsEnabled = !it.alertsEnabled) } }
+                MenuRow(Icons.Filled.Notifications, "연속 울림", "알람음을 최대 10분간 반복해요.", trailing = {
+                    Switch(prefs.continuousRinging, { on -> model.updatePrefs { it.copy(continuousRinging = on) } })
+                }) { model.updatePrefs { it.copy(continuousRinging = !it.continuousRinging) } }
                 MenuRow(Icons.Filled.Refresh, "응답이 없을 때 다시 알림", trailing = {
                     Column(horizontalAlignment = Alignment.End) {
                         Switch(prefs.remindAgain, { on -> model.updatePrefs { it.copy(remindAgain = on) } }, enabled = prefs.alertsEnabled)

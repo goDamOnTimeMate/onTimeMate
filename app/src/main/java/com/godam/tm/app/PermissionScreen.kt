@@ -47,7 +47,7 @@ private fun Context.grants(): Grants {
 
 /** 처음 실행할 때와 마이 → 실행 권한에서 보여 주는 권한 안내. */
 @Composable
-internal fun PermissionScreen(model: AppModel, nav: Navigator) {
+internal fun PermissionScreen(model: AppModel, nav: Navigator, tools: @Composable () -> Unit) {
     val context = LocalContext.current
     var grants by remember { mutableStateOf(context.grants()) }
     val owner = LocalLifecycleOwner.current
@@ -91,6 +91,7 @@ internal fun PermissionScreen(model: AppModel, nav: Navigator) {
             GrantCard(Icons.Filled.Lock, "잠금화면 알람", "잠금 상태에서도 준비물 화면을 크게 띄워요.", grants.fullScreen) {
                 if (Build.VERSION.SDK_INT >= 34) openSettings(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
             }
+            tools()
         }
         Button(::finish, Modifier.fillMaxWidth().padding(20.dp).height(52.dp)) {
             Text(if (grants.all) "시작하기" else "나중에 할게요")
