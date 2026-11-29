@@ -2,6 +2,7 @@ package com.godam.tm.data
 
 import com.godam.tm.domain.*
 import java.time.Clock
+import java.time.LocalDate
 
 /** 일정 쓰기는 항상 알림 조정(DepartureAlarms)을 거친다. 기기 알림이 없을 때도 마찬가지다. */
 internal class LocalScheduleServices(
@@ -44,7 +45,10 @@ internal class LocalScheduleServices(
 
     /** 알림 리시버가 예약 토큰으로 알림을 띄울 때 쓴다. */
     suspend fun deliver(id: String, token: String) = coordinator.deliver(id, token)
+    suspend fun actOnNotification(id: String, day: LocalDate, token: String, snooze: Boolean) =
+        coordinator.actOnNotification(id, day, token, snooze)
     suspend fun restoreAfterBoot() = coordinator.restoreAfterBoot()
+    suspend fun restoreAfterTimeZoneChange() = coordinator.restoreAfterTimeZoneChange()
 }
 
 private object UnavailableAlarmDelivery : AlarmDelivery {

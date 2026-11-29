@@ -3,6 +3,7 @@ package com.godam.tm.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import com.godam.tm.TmApplication
 import com.godam.tm.domain.AlarmPhase
 import kotlinx.coroutines.CoroutineScope
@@ -24,13 +25,12 @@ class AlarmReceiver : BroadcastReceiver() {
             try {
                 when (intent.action) {
                     FIRE -> services.deliver(id, token)
-                    SNOOZE -> services.alerts.snooze(id, day)
-                    COMPLETE -> services.alerts.complete(id, day)
+                    SNOOZE, COMPLETE -> services.actOnNotification(id, day, token, snooze = intent.action == SNOOZE)
                     NUDGE -> {
                         // 그사이 출발 완료나 다시 알림을 눌렀다면 토큰이나 상태가 바뀌어 있다.
                         services.alerts.restore()
                         val entry = services.alerts.state.value.entries.find { it.scheduleId == id && it.day == day }
-                        if (entry?.token == token && entry.phase == AlarmPhase.DELIVERED) app.alarmDelivery.nudge(id)
+                        if (entry?.token == token && entry.phase == AlarmPhase.DELIVERED) app.alarmDelivery.nudge(id, token)
                     }
                 }
             } finally { pending.finish() }
@@ -50,17 +50,27 @@ class AlarmReceiver : BroadcastReceiver() {
         fun intent(context: Context, action: String, id: String, day: LocalDate, token: String): Intent =
             Intent(context, AlarmReceiver::class.java).setAction(action)
                 .putExtra(EXTRA_ID, id).putExtra(EXTRA_DAY, day.toString()).putExtra(EXTRA_TOKEN, token)
+                .apply {
+                    if (action == SNOOZE || action == COMPLETE) {
+                        data = Uri.Builder().scheme(context.packageName).authority("alarm-action")
+                            .appendPath(id).appendPath(day.toString()).appendPath(token).build()
+                    }
+                }
     }
 }
 
-/** 재부팅이나 시간대 변경 뒤에는 AlarmManager 예약이 사라지므로 저장된 기록으로 다시 건다. */
+/** 시스템 상태가 바뀌면 저장한 회차의 예약을 대조한다. */
 class RestoreReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val services = (context.applicationContext as TmApplication).localSchedules
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                if (intent.action == Intent.ACTION_BOOT_COMPLETED) services.restoreAfterBoot() else services.alerts.restore()
+                when (intent.action) {
+                    Intent.ACTION_BOOT_COMPLETED -> services.restoreAfterBoot()
+                    Intent.ACTION_TIMEZONE_CHANGED -> services.restoreAfterTimeZoneChange()
+                    else -> services.alerts.restore()
+                }
             } finally { pending.finish() }
         }
     }

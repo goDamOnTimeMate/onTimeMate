@@ -8,7 +8,7 @@ import com.godam.tm.data.SharedPreferenceStore
 import java.time.Clock
 
 class TmApplication : Application() {
-    val clock: Clock = Clock.systemDefaultZone()
+    val clock: Clock = DeviceZoneClock()
     val preferences by lazy { SharedPreferenceStore(this) }
     internal val alarmDelivery by lazy { SystemAlarmDelivery(this, preferences) }
     internal val localSchedules by lazy {

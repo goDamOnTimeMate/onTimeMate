@@ -105,15 +105,21 @@ internal class AppModel(
     }
 
     fun snooze(id: String, day: LocalDate, done: () -> Unit = {}) = launch("알림을 다시 예약하지 못했어요.") {
-        services.alerts.snooze(id, day)
-        message = "5분 뒤에 다시 알려 드릴게요."
-        done()
+        if (services.alerts.snooze(id, day)) {
+            message = "5분 뒤에 다시 알려 드릴게요."
+            done()
+        } else {
+            message = services.alerts.state.value.error ?: "알림을 다시 예약하지 못했어요."
+        }
     }
 
     fun complete(id: String, day: LocalDate, done: () -> Unit = {}) = launch("출발 기록을 남기지 못했어요.") {
-        services.alerts.complete(id, day)
-        message = "잘 다녀오세요!"
-        done()
+        if (services.alerts.complete(id, day)) {
+            message = "잘 다녀오세요!"
+            done()
+        } else {
+            message = services.alerts.state.value.error ?: "출발 기록을 남기지 못했어요."
+        }
     }
 
     fun refreshAlerts() = launch("알림 상태를 확인하지 못했어요.") { services.alerts.restore() }
