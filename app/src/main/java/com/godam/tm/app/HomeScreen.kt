@@ -94,7 +94,7 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
     val leave = next.leaveAt(zone)
     val prepare = next.prepareAt(zone)
     val items = model.preparations.forSchedule(schedule.id)
-    val summary = model.preparations.summary(schedule.id, next.day)
+    val summary = if (model.preparationError) PreparationSummary(null) else model.preparations.summary(schedule.id, next.day)
     var checklistOpen by rememberSaveable(schedule.id, next.day.toString()) { mutableStateOf(false) }
     val alerts by model.alerts.collectAsState()
     val departed = alerts.entries.any { it.scheduleId == schedule.id && it.day == next.day && it.phase == AlarmPhase.DEPARTED }
@@ -163,8 +163,9 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
         }
         AnimatedVisibility(checklistOpen) {
             Column {
-                if (items.isEmpty()) EmptyNote("일정 수정에서 챙길 물건을 추가해 보세요.")
-                items.forEach { item ->
+                if (model.preparationError) TextButton(model::retryPreparations) { Text("준비물 다시 읽기") }
+                else if (items.isEmpty()) EmptyNote("일정 수정에서 챙길 물건을 추가해 보세요.")
+                if (!model.preparationError) items.forEach { item ->
                     Row(Modifier.fillMaxWidth().clickable { model.togglePreparation(item, next.day) },
                         verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(model.preparations.isChecked(item.id, next.day), { model.togglePreparation(item, next.day) })

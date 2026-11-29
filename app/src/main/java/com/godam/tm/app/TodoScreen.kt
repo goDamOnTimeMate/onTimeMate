@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.Schedule
 import com.godam.tm.domain.TaskItem
+import com.godam.tm.domain.matchesCompletionFilter
 import com.godam.tm.domain.checklistNameError
 import com.godam.tm.ui.ScheduleDateButton
 import java.time.LocalDate
@@ -39,32 +40,59 @@ internal fun List<TaskItem>.grouped(today: LocalDate): TaskGroups {
 }
 
 @Composable
-internal fun TodoScreen(model: AppModel) {
+internal fun TodoScreen(model: AppModel, day: LocalDate, selectDay: (LocalDate) -> Unit) {
     val rows by model.rows.collectAsState()
     val today = model.today()
-    val groups = model.tasks.grouped(today)
-    var showDone by rememberSaveable { mutableStateOf(false) }
+    var showPreparations by rememberSaveable { mutableStateOf(false) }
+    var filter by rememberSaveable { mutableIntStateOf(0) }
+    val tasks = model.tasks.filter { it.day == day && matchesCompletionFilter(it.completed, filter) }
 
     Column(Modifier.fillMaxSize()) {
     // 제목은 다른 탭과 같은 여백을 쓰도록 목록 밖에 둔다.
-    TabTitle("할 일") { Text("남은 ${groups.overdue.size + groups.today.size + groups.later.size}개",
-        color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    TabTitle("준비물 · 할 일") { ScheduleDateButton(day, dayLabel(day, today), true, selectDay) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { AddTask(today, !model.busy) { name, day -> model.addTask(name, day) } }
-        if (model.tasks.isEmpty()) item { EmptyNote("과제나 챙길 일을 적어 두면 홈에서도 함께 보여 드려요.") }
-        section("기한 지난 할 일", groups.overdue, rows, today, model)
-        section("오늘", groups.today, rows, today, model)
-        section("다가오는 할 일", groups.later, rows, today, model)
-        if (groups.done.isNotEmpty()) {
-            item {
-                Row(Modifier.fillMaxWidth().clickable { showDone = !showDone }.padding(top = 12.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("완료 ${groups.done.size}개", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Icon(if (showDone) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(showPreparations, { showPreparations = true }, label = { Text("준비물") })
+                FilterChip(!showPreparations, { showPreparations = false }, label = { Text("할 일") })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("전체", "미완료", "완료").forEachIndexed { index, label ->
+                    FilterChip(filter == index, { filter = index }, label = { Text(label) })
                 }
             }
-            if (showDone) taskItems(groups.done, rows, today, model)
+        }
+        if (showPreparations) {
+            if (model.preparationError) item {
+                Panel {
+                    Text("준비물 상태 확인 필요")
+                    TextButton(model::retryPreparations) { Text("준비물 다시 읽기") }
+                }
+            }
+            val occurrences = rows.filter { it.occursOn(day) }
+            if (occurrences.isEmpty()) item { EmptyNote("이 날짜에 일정이 없어요.") }
+            if (!model.preparationError) occurrences.forEach { schedule ->
+                item(key = "prep-${schedule.id}") {
+                    val items = model.preparations.forSchedule(schedule.id)
+                        .filter { matchesCompletionFilter(model.preparations.isChecked(it.id, day), filter) }
+                    Panel {
+                        Text(schedule.title, fontWeight = FontWeight.Bold)
+                        if (items.isEmpty()) EmptyNote("표시할 준비물이 없어요.")
+                        items.forEach { preparation ->
+                            Row(Modifier.fillMaxWidth().clickable { model.togglePreparation(preparation, day) },
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(model.preparations.isChecked(preparation.id, day), { model.togglePreparation(preparation, day) })
+                                Text(preparation.name)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            item { AddTask(day, !model.busy) { name, date -> model.addTask(name, date) } }
+            if (tasks.isEmpty()) item { EmptyNote("표시할 할 일이 없어요.") }
+            taskItems(tasks, rows, today, model)
         }
     }
     }
@@ -92,7 +120,7 @@ private fun LazyListScope.taskItems(tasks: List<TaskItem>, rows: List<Schedule>,
 @Composable
 private fun AddTask(today: LocalDate, enabled: Boolean, add: (String, LocalDate) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
-    var day by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
+    var day by rememberSaveable(today.toEpochDay()) { mutableLongStateOf(today.toEpochDay()) }
     val date = LocalDate.ofEpochDay(day)
     val error = name.takeIf { it.isNotEmpty() }?.let { checklistNameError(it, "할 일") }
     fun submit() {

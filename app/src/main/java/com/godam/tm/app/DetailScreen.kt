@@ -157,7 +157,12 @@ private fun Checklist(model: AppModel, schedule: Schedule, day: LocalDate, edit:
     val summary = model.preparations.summary(schedule.id, day)
     Panel {
         SectionHeader("준비물") {
-            summary.percent?.let { Text("$it%", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
+            if (!model.preparationError) summary.percent?.let { Text("$it%", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
+        }
+        if (model.preparationError) {
+            Text("준비물 상태 확인 필요")
+            TextButton(model::retryPreparations) { Text("준비물 다시 읽기") }
+            return@Panel
         }
         if (items.isEmpty()) {
             EmptyNote("챙길 물건이 없어요.")
