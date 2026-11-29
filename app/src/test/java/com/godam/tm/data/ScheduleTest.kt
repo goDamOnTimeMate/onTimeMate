@@ -1,0 +1,45 @@
+package com.godam.tm.data
+
+import com.godam.tm.domain.*
+
+import org.junit.Assert.*
+import org.junit.Test
+import java.time.LocalDate
+
+class ScheduleTest {
+    private val monday = LocalDate.of(2026, 11, 16)
+    private fun schedule(mask: Int = 0) = Schedule(title = "강의", date = monday, startMinute = 540, endMinute = 600, repeatMask = mask)
+
+    @Test fun singleScheduleOnlyOccursOnItsDate() {
+        assertTrue(schedule().occursOn(monday))
+        assertFalse(schedule().occursOn(monday.plusWeeks(1)))
+    }
+    @Test fun weeklySeriesNeverOccursBeforeStart() {
+        val weekly = schedule(1 or (1 shl 2))
+        assertFalse(weekly.occursOn(monday.minusWeeks(1)))
+        assertTrue(weekly.occursOn(monday))
+        assertFalse(weekly.occursOn(monday.plusDays(1)))
+        assertTrue(weekly.occursOn(monday.plusDays(2)))
+        assertTrue(weekly.occursOn(monday.plusWeeks(4)))
+    }
+    @Test fun weeklySeriesCrossesYearAndLeapDay() {
+        val recurring = Schedule(title = "반복", date = LocalDate.of(2027, 12, 30), startMinute = 0, endMinute = 30, repeatMask = 127)
+        assertTrue(recurring.occursOn(LocalDate.of(2028, 2, 29)))
+    }
+    @Test fun blankOrTooLongNamesAndInvalidTimesCannotBeSaved() {
+        val draft = ScheduleDraft(title = "강의", date = monday)
+        listOf(draft.copy(title = "  "), draft.copy(title = "a".repeat(101)), draft.copy(endMinute = draft.startMinute), draft.copy(startMinute = -1), draft.copy(endMinute = 1440), draft.copy(location = "a".repeat(201)), draft.copy(repeatMask = 128)).forEach { assertNotNull(it.error()) }
+        assertNull(draft.copy(startMinute = 0, endMinute = 1439).error())
+    }
+    @Test fun savingTrimsTextAndPreservesIdentity() {
+        val saved = ScheduleDraft(title = " 강의 ", date = monday, location = " 301호 ").toSchedule("stable-id")
+        assertEquals("강의", saved.title)
+        assertEquals("301호", saved.location)
+        assertEquals("stable-id", saved.id)
+    }
+    @Test fun clearingRepeatTurnsSeriesIntoOneSchedule() {
+        val once = schedule(127).copy(repeatMask = 0)
+        assertTrue(once.occursOn(monday))
+        assertFalse(once.occursOn(monday.plusDays(1)))
+    }
+}

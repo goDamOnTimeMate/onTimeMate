@@ -1,0 +1,94 @@
+package com.godam.tm
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+
+class SkeletonScenarioTest {
+    @get:Rule val ui = createEmptyComposeRule()
+    private val context get() = ApplicationProvider.getApplicationContext<Context>()
+    private fun intent() = Intent(context, MainActivity::class.java)
+    private fun start(scenario: String) = ActivityScenario.launch<MainActivity>(intent().putExtra("scenario", scenario))
+    private fun tap(text: String) = ui.onNodeWithText(text).performClick()
+    private fun seen(text: String) {
+        ui.waitUntil(8000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun savedDataAndAlarmFollowOfflineManualThenReconnect() {
+        start("RECENT_CACHE").use {
+            tap("이동·출발 설정"); tap("이동시간 조회")
+            seen("최근값 적용")
+            ui.onNodeWithText("직접 입력 (분)").performTextInput("40")
+            tap("직접 입력 적용"); seen("권장 출발 08:30")
+            tap("이동·출발 설정"); tap("연결 복구"); tap("홈")
+            seen("권장 출발 08:40")
+            assertFalse(context.getDatabasePath(BuildConfig.DATABASE_NAME).exists())
+        }
+    }
+    @Test fun listErrorCanRetryAndEmptyHomeCanCreate() {
+        start("READ_ERROR").use {
+            tap("다시 불러오기"); seen("출발까지 40분")
+        }
+        start("EMPTY").use {
+            tap("일정 추가"); tap("확인"); seen("일정 편집")
+        }
+    }
+    @Test fun failedSaveKeepsInputAndRetryAddsExactlyOneRow() {
+        start("SAVE_ERROR").use {
+            tap("등록"); tap("확인")
+            ui.onNodeWithText("일정 이름").performTextInput("retry-item")
+            tap("일정 저장"); seen("retry-item")
+            seen("데이터를 확인할 수 없습니다. 다시 시도하세요.")
+            tap("일정 저장"); seen("09:30  retry-item")
+            ui.onAllNodesWithText("09:30  retry-item").assertCountEquals(1)
+        }
+    }
+    @Test fun discardClosesFormAndWarmNotificationReturnsToDraft() {
+        start("NORMAL").use { activity ->
+            tap("등록"); tap("확인")
+            ui.onNodeWithText("일정 이름").performTextInput("in-progress")
+            activity.onActivity { current ->
+                current.startActivity(intent().putExtra("scheduleId","s1").putExtra("day","2026-11-27"))
+            }
+            seen("5분 재알림")
+            activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            seen("in-progress")
+            tap("홈"); tap("확인"); seen("출발까지 40분")
+            tap("등록"); tap("확인")
+            ui.onNodeWithText("in-progress").assertDoesNotExist()
+        }
+    }
+    @Test fun coldNotificationReturnsToHomeAndInvalidOccurrenceIsSafe() {
+        ActivityScenario.launch<MainActivity>(intent().putExtra("scheduleId","s1").putExtra("day","2026-11-28")).use { activity ->
+            seen("해당 일정이 없습니다.")
+            activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            seen("출발까지 40분")
+        }
+    }
+    @Test fun slowSaveLocksNavigationAndCommitsOnce() {
+        start("SLOW_STORE").use {
+            seen("일정과 알림을 불러오는 중")
+            seen("출발까지 40분")
+            tap("등록"); tap("확인")
+            ui.onNodeWithText("일정 이름").performTextInput("once")
+            tap("일정 저장")
+            ui.onNodeWithText("저장 중").assertIsNotEnabled()
+            ui.onNodeWithText("홈").assertIsNotEnabled()
+            seen("09:30  once")
+            ui.onAllNodesWithText("09:30  once").assertCountEquals(1)
+        }
+    }
+    @Test fun alarmFailureIsVisibleAndRetryRestoresTheOccurrence() {
+        start("ALARM_ERROR").use {
+            tap("마이"); tap("알림 다시 확인")
+            tap("모의 알림 열기 · 2026-11-27")
+            seen("5분 재알림")
+        }
+    }
+}
