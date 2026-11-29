@@ -108,6 +108,7 @@ private val clock = DateTimeFormatter.ofPattern("HH:mm")
 @Composable
 private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, close: () -> Unit) {
     val rows by model.rows.collectAsState()
+    val ringing by AlarmRingingService.ringing.collectAsState()
     val schedule = rows.find { it.id == id }
     val now by produceState(model.clock.instant()) { while (true) { delay(1_000); value = model.clock.instant() } }
     val zone = model.clock.zone
@@ -142,6 +143,9 @@ private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, close: () -
                 Button({ model.complete(id, day, close) }, Modifier.weight(1f).height(56.dp), enabled = !model.busy) {
                     Text("지금 출발했어요")
                 }
+            }
+            ringing?.takeIf { it.scheduleId == id && it.day == day }?.let { playing ->
+                TextButton(onClick = { AlarmRingingService.silence(playing.token) }) { Text("알람 소리 끄기") }
             }
             model.message?.let { message ->
                 Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
