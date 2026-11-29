@@ -28,7 +28,7 @@ class SkeletonSmokeTest {
         ui.onNodeWithText("할 일 · 강의 자료 확인").assertDoesNotExist()
     }
     @Test fun cancellingPresetAndCalculationRetainsTheScheduleForm() {
-        tap("등록"); tap("확인")
+        tap("등록"); tap("전체 편집")
         ui.onNodeWithText("일정 이름").performTextInput("팀 회의")
         tap("자주 쓰는 항목"); tap("취소")
         ui.onNodeWithText("팀 회의").assertExists()
@@ -64,7 +64,7 @@ class SkeletonSmokeTest {
         ui.onNodeWithText("완료 · 독서").assertExists()
     }
     @Test fun presetCalculationAndDraftProtection() {
-        tap("등록"); tap("확인")
+        tap("등록"); tap("전체 편집")
         tap("자주 쓰는 항목"); tap("확인")
         tap("출발 시각 계산"); tap("이동시간 조회"); tap("30분 적용")
         tap("홈"); tap("취소")

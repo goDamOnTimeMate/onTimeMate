@@ -45,14 +45,20 @@ adb shell am start -S -n com.godam.tm.dev/com.godam.tm.MainActivity --es scenari
 
 ### A · 일정과 통합
 
-- [ ] **등록 → 확인 → 일정 이름**에 `A 연습` 입력 → **일정 저장**. 캘린더에 **09:30  A 연습**이 한 줄 생긴다. 그 일정을 열어 **일정 수정**으로 이름을 바꿔 저장한다. 변경된 일정을 다시 열어 **일정 삭제 → 확인** 후 캘린더에서 사라지고 기존 **모바일 강의**가 남는지 본다.
+- [ ] 하단 **등록**을 누르고 빠른 등록 시트의 **일정 이름**에 `A 연습`을 입력한다. **전체 편집**에서 이름과 날짜를 확인하고 **일정 저장**을 누른다. 캘린더에 **09:30  A 연습**이 한 줄 생긴다. 그 일정을 열어 **일정 수정**으로 이름을 바꿔 저장한다. 변경된 일정을 다시 열어 **일정 삭제 → 확인** 후 캘린더에서 사라지고 기존 **모바일 강의**가 남는지 본다.
 - [ ] 다음 테스트로 추가·수정·삭제와 오래된 경로 응답 무시를 확인한다.
 
   ```powershell
   .\gradlew.bat :app:testDebugUnitTest --tests com.godam.tm.RoleATest
   ```
 
-- [ ] **첫 작업**은 [일정 화면](../app/src/debug/java/com/godam/tm/SchedulePane.kt)과 [일정 Fake](../app/src/debug/java/com/godam/tm/demo/MemorySchedules.kt)의 저장 흐름을 따라가는 것이다. 실제 저장을 연결할 때는 [SQLite 저장 어댑터](../app/src/main/java/com/godam/tm/data/LocalStores.kt)에서 시작한다. 일정 변경이 C의 알림 서비스에도 전달되는 경로를 유지한다. A가 공통 조립·탐색·DB v5·빌드 설정을 통합한다.
+- [ ] 실제 저장을 확인하려면 Debug에서 **캘린더 → 기기에 저장한 일정 열기**를 선택한다. 일정을 등록한 뒤 앱을 종료하고 같은 화면을 다시 열어 일정이 남아 있는지 확인한다. Verification에서는 첫 화면부터 이 캘린더를 사용한다. [저장 처리](../app/src/main/java/com/godam/tm/ui/LocalScheduleModel.kt)는 [알림 서비스와 SQLite 조립부](../app/src/main/java/com/godam/tm/data/LocalScheduleServices.kt)를 거친다.
+
+기능을 연결할 때 B의 계산·프리셋 버튼은 [ScheduleEditor](../app/src/main/java/com/godam/tm/ui/ScheduleFields.kt)의 `departureActions`에 배치한다. 적용한 값은 편집 중인 `ScheduleDraft`를 갱신하고, 일정 저장 버튼이 쓰기를 확정한다. C의 알림과 D의 준비물 본문은 [ScheduleDetail](../app/src/main/java/com/godam/tm/ui/ScheduleDetail.kt)이 전달하는 일정과 회차 날짜를 사용한다. A의 저장 경로는 `LocalScheduleServices.schedules`를 사용해야 일정과 알림 예약이 함께 갱신된다.
+
+홈·캘린더·상세는 같은 저장 환경의 `scheduleRows`를 구독한다. 모의 앱에서는 `AppContainer.scheduleRows`, 실저장 화면에서는 `LocalScheduleServices.scheduleRows`를 사용한다. 최초 조회는 셸이 수행하고 각 화면은 같은 목록에서 일정 ID와 회차를 찾는다. `schedules.save/delete/refresh` 성공 시 변경이 전파되므로 화면마다 목록을 재조회할 필요가 없다.
+
+알림에서 상세를 열 때 C는 앱 진입 Activity에 문자열 `scheduleId`와 ISO 날짜 `day`를 전달한다. A는 해당 회차를 현재 목록에서 확인해 상세를 열고, 같은 알림을 다시 받아도 뒤로 한 번에 돌아가게 한다. 실행 중에는 원래 화면과 입력을 복원하고, 처음 연 경우에는 홈으로 이동한다. 실저장 버전의 홈에는 캘린더 진입 버튼이 있다.
 
 ### B · 출발 계산과 캐시
 

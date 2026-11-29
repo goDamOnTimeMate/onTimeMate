@@ -41,7 +41,10 @@ class DemoGraph(val clock: Clock = DemoClock(), val scenario: DemoScenario = Dem
             DemoScenario.EMPTY -> { preparations.removeSchedule("s1"); tasks.clear() }
             DemoScenario.UNPLANNED -> { preparations.removeSchedule("s1"); tasks.unlink("s1") }
             DemoScenario.SLOW -> source.latencyMillis = 3500
-            DemoScenario.SLOW_STORE -> { rows.nextReadDelayMillis = 1500; rows.saveDelayMillis = 1500 }
+            DemoScenario.SLOW_STORE -> {
+                rows.beforeNextRead = { kotlinx.coroutines.delay(1500) }
+                rows.beforeSave = { kotlinx.coroutines.delay(1500) }
+            }
             DemoScenario.READ_ERROR -> rows.failNextRead = true
             DemoScenario.OFFLINE, DemoScenario.RECENT_CACHE, DemoScenario.EXPIRED_CACHE -> source.connected.value = false
             DemoScenario.NO_RESULT -> source.problem = RouteProblem.NO_RESULT

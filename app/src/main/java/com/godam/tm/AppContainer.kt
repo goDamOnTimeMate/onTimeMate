@@ -1,6 +1,7 @@
 package com.godam.tm
 
 import com.godam.tm.domain.*
+import com.godam.tm.data.SharedScheduleStore
 import java.time.Clock
 
 class AppContainer(
@@ -19,7 +20,9 @@ class AppContainer(
     delivery: AlarmDelivery,
     val clock: Clock
 ) {
-    val alerts = DepartureAlarms(rawSchedules, records, delivery, clock, preparations)
+    private val sharedSchedules = SharedScheduleStore(rawSchedules)
+    val scheduleRows = sharedSchedules.rows
+    val alerts = DepartureAlarms(sharedSchedules, records, delivery, clock, preparations)
     val schedules: ScheduleStore = alerts
     val travel = TravelTimeService(source, cache, clock)
     val refresh = RefreshNextDeparture(schedules, travel, clock)

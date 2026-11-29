@@ -4,6 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
+    val measureCalendar = providers.gradleProperty("calendarBenchmark").orNull == "true"
     namespace = "com.godam.tm"
     compileSdk = 36
     defaultConfig {
@@ -17,7 +18,9 @@ android {
     }
     buildTypes {
         debug { applicationIdSuffix = ".dev" }
-        for (name in listOf("verification", "acceptance")) {
+        val testVariants = if (measureCalendar) listOf("verification", "acceptance", "calendarBenchmark")
+            else listOf("verification", "acceptance")
+        for (name in testVariants) {
             create(name) {
                 initWith(getByName("release"))
                 applicationIdSuffix = ".$name"
@@ -27,6 +30,7 @@ android {
             sourceSets.getByName(name).java.srcDir("src/release/java")
         }
     }
+    if (measureCalendar) testBuildType = "calendarBenchmark"
     buildFeatures { compose = true; buildConfig = true }
     sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("contracts"))
     compileOptions {
@@ -44,6 +48,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2025.10.01"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
 }

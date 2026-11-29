@@ -10,12 +10,12 @@ class MemorySchedules(
     private val rows = initial.associateByTo(linkedMapOf()) { it.id }
     var failNextSave = false
     var failNextRead = false
-    var nextReadDelayMillis = 0L
-    var saveDelayMillis = 0L
+    var beforeNextRead: (suspend () -> Unit)? = null
+    var beforeSave: (suspend () -> Unit)? = null
     override suspend fun load(): List<Schedule> {
-        val delay = nextReadDelayMillis
-        nextReadDelayMillis = 0
-        kotlinx.coroutines.delay(delay)
+        val wait = beforeNextRead
+        beforeNextRead = null
+        wait?.invoke()
         if (failNextRead) {
             failNextRead = false
             error("Simulated schedule read failure")
@@ -23,7 +23,7 @@ class MemorySchedules(
         return rows.values.sortedWith(compareBy({ it.date }, { it.startMinute }, { it.id }))
     }
     override suspend fun save(schedule: Schedule, isNew: Boolean): List<Schedule> {
-        kotlinx.coroutines.delay(saveDelayMillis)
+        beforeSave?.invoke()
         if (failNextSave) {
             failNextSave = false
             error("Simulated storage failure")
