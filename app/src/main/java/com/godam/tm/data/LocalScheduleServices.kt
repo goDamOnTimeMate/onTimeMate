@@ -9,11 +9,12 @@ internal class LocalScheduleServices(
     database: ScheduleDatabase,
     clock: Clock,
     delivery: AlarmDelivery = UnavailableAlarmDelivery,
+    preparationStore: PreparationStore? = null,
 ) {
     private val access = DatabaseAccess(database)
     private val sharedSchedules = SharedScheduleStore(SqliteSchedules(access))
     val scheduleRows = sharedSchedules.rows
-    val preparations: PreparationStore = SqlitePreparations(access)
+    val preparations: PreparationStore = preparationStore ?: SqlitePreparations(access)
     val tasks: TaskStore = SqliteTasks(access)
     val drafts: SuggestionDraftStore = SqliteSuggestionDraft(access)
     private val coordinator = DepartureAlarms(sharedSchedules, SqliteAlarms(access), delivery, clock, preparations)
