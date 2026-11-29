@@ -19,6 +19,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.PlaceSearch
 import com.godam.tm.domain.TravelMode
+import com.godam.tm.domain.preparationNameError
 import com.godam.tm.domain.timeLabel
 import com.godam.tm.ui.ScheduleDateButton
 
@@ -85,7 +86,7 @@ internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, enabled
         }
     }
 
-    if (showItems) ItemsEditor(form.items, enabled) { edit(form.copy(items = it)) }
+    if (showItems) ItemsEditor(form, enabled, edit)
 
     Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { edit(form.copy(alertEnabled = !form.alertEnabled)) },
         verticalAlignment = Alignment.CenterVertically) {
@@ -131,24 +132,23 @@ private fun PlaceField(value: String, hint: String, enabled: Boolean, open: () -
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ItemsEditor(items: List<String>, enabled: Boolean, change: (List<String>) -> Unit) {
-    var input by rememberSaveable { mutableStateOf("") }
+private fun ItemsEditor(form: ScheduleForm, enabled: Boolean, edit: (ScheduleForm) -> Unit) {
+    val name = form.itemInput.trim()
+    val canAdd = enabled && preparationNameError(name) == null && name !in form.items
     fun add() {
-        val name = input.trim()
-        if (name.isNotEmpty() && name.length <= 100 && name !in items) change(items + name)
-        input = ""
+        if (canAdd) edit(form.copy(items = form.items + name, itemInput = ""))
     }
     Label("준비물")
-    if (items.isNotEmpty()) {
+    if (form.items.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items.forEach { item ->
-                InputChip(true, { change(items - item) }, { Text(item) }, enabled = enabled,
+            form.items.forEach { item ->
+                InputChip(true, { edit(form.copy(items = form.items - item)) }, { Text(item) }, enabled = enabled,
                     trailingIcon = { Icon(Icons.Filled.Clear, contentDescription = "$item 빼기", Modifier.size(16.dp)) })
             }
         }
     }
-    OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
+    OutlinedTextField(form.itemInput, { edit(form.copy(itemInput = it)) }, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
         placeholder = { Text("예) 노트북 충전기") },
-        trailingIcon = { TextButton(::add, enabled = input.isNotBlank()) { Text("추가") } },
+        trailingIcon = { TextButton(::add, enabled = canAdd) { Text("추가") } },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }))
 }

@@ -24,6 +24,19 @@ class ScheduleFormTest {
         assertTrue(form.toSchedule().occursOn(monday.plusWeeks(1)))
     }
 
+    @Test fun titleOnlyEditRetainsTheExistingEndTime() {
+        val saved = Schedule("s", "강의", monday, 540, 630, "")
+        val edited = ScheduleForm.from(saved, emptyList(), prefs).copy(title = "수정").toSchedule()
+        assertEquals(saved.copy(title = "수정"), edited)
+    }
+
+    @Test fun changingArrivalKeepsDurationWithinTheSameDay() {
+        val saved = Schedule("s", "강의", monday, 540, 630, "")
+        val form = ScheduleForm.from(saved, emptyList(), prefs)
+        assertEquals(690, form.copy(arrivalMinute = 600).toSchedule().endMinute)
+        assertEquals(1439, form.copy(arrivalMinute = 1410).toSchedule().endMinute)
+    }
+
     @Test fun lastMinuteOfDayStillSaves() {
         val schedule = ScheduleForm.blank(monday, prefs).copy(title = "밤", arrivalMinute = 1439).toSchedule()
         assertTrue(schedule.endMinute > schedule.startMinute)

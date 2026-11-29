@@ -28,7 +28,8 @@ import java.time.format.DateTimeFormatter
 private val hhmm = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
-internal fun DetailScreen(model: AppModel, nav: Navigator, id: String, day: LocalDate) {
+internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
+    val (id, day) = page
     val rows by model.rows.collectAsState()
     val schedule = rows.find { it.id == id }?.takeIf { it.occursOn(day) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -72,7 +73,7 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, id: String, day: Loca
         AlertDialog(onDismissRequest = { confirmDelete = false },
             title = { Text(if (schedule.repeatMask != 0) "반복 일정을 모두 삭제할까요?" else "일정을 삭제할까요?") },
             text = { Text(if (schedule.repeatMask != 0) "매주 반복되는 모든 날짜에서 사라져요." else "삭제하면 되돌릴 수 없어요.") },
-            confirmButton = { TextButton({ confirmDelete = false; model.deleteSchedule(id) { nav.back() } }) {
+            confirmButton = { TextButton({ confirmDelete = false; model.deleteSchedule(id) { nav.close(page) } }) {
                 Text("삭제", color = MaterialTheme.colorScheme.error)
             } },
             dismissButton = { TextButton({ confirmDelete = false }) { Text("취소") } })

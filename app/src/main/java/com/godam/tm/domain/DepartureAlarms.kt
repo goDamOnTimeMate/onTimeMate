@@ -75,6 +75,9 @@ class DepartureAlarms(
         schedules.save(schedule, isNew)
     }
 
+    internal suspend fun saveWithPreparations(id: String, persist: suspend () -> PreparationData): PreparationData =
+        mutate(id, persist)
+
     override suspend fun delete(id: String): List<Schedule> = mutate(null) {
         schedules.delete(id)
     }
