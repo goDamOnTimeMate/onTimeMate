@@ -6,7 +6,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class SkeletonSmokeTest {
-    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    @get:Rule val ui = createAndroidComposeRule<DemoActivity>()
     private fun tap(label: String) = ui.onNodeWithText(label).performClick()
     @Test fun notificationActionsUseTheSelectedOccurrence() {
         tap("마이")

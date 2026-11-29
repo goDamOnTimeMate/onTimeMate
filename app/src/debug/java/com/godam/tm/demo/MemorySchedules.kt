@@ -2,7 +2,7 @@ package com.godam.tm.demo
 
 import com.godam.tm.domain.*
 
-/** Accessed by the UI dispatcher; tests create a fresh graph per case. */
+/** 화면 스레드에서만 쓴다. 테스트는 경우마다 새로 만든다. */
 class MemorySchedules(
     initial: List<Schedule> = listOf(DemoData.schedule),
     private val onDelete: (String) -> Unit = {}

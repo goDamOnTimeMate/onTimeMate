@@ -4,7 +4,7 @@ import com.godam.tm.domain.*
 import java.time.*
 import java.util.concurrent.atomic.AtomicReference
 
-/** A fresh, controllable clock per graph. Changing zones preserves the same instant. */
+/** 모의 데이터마다 새로 만드는 시계. 시간대를 바꿔도 같은 순간을 가리킨다. */
 class DemoClock private constructor(
     private val time: AtomicReference<Instant>, private val zoneId: ZoneId
 ) : Clock() {

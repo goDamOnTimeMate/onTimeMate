@@ -13,7 +13,7 @@ import java.time.LocalDate
 class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : ViewModel() {
     constructor() : this(DemoGraph())
     val day: LocalDate get() = LocalDate.now(app.clock)
-    // Existing team panes read the shared flow as Compose state wherever they use rows.
+    // 기존 역할별 화면은 rows를 쓰는 곳에서 공용 목록을 Compose 상태로 읽는다.
     val rows: List<Schedule>
         @Composable get() = app.scheduleRows.collectAsState().value
     var items by mutableStateOf(PreparationData()); private set

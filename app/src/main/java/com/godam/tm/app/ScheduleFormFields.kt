@@ -1,0 +1,154 @@
+package com.godam.tm.app
+
+import android.app.TimePickerDialog
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.godam.tm.domain.PlaceSearch
+import com.godam.tm.domain.TravelMode
+import com.godam.tm.domain.preparationNameError
+import com.godam.tm.domain.timeLabel
+import com.godam.tm.ui.ScheduleDateButton
+
+/** 등록 시트와 수정 화면에 공통으로 들어가는 입력 칸. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, enabled: Boolean, edit: (ScheduleForm) -> Unit,
+                                showItems: Boolean = false) {
+    val context = LocalContext.current
+    var searching by rememberSaveable { mutableStateOf<String?>(null) }
+
+    OutlinedTextField(form.title, { edit(form.copy(title = it)) }, Modifier.fillMaxWidth(), enabled = enabled,
+        label = { Text("일정 이름") }, placeholder = { Text("예) 모바일 프로그래밍") }, singleLine = true)
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        ScheduleDateButton(form.date, "${form.date.monthValue}월 ${form.date.dayOfMonth}일 (${weekdayLabel(form.date)})", enabled) {
+            edit(form.copy(date = it))
+        }
+        OutlinedButton(onClick = {
+            TimePickerDialog(context, { _, h, m -> edit(form.copy(arrivalMinute = h * 60 + m)) },
+                form.arrivalMinute / 60, form.arrivalMinute % 60, true).show()
+        }, enabled = enabled) { Text("${timeLabel(form.arrivalMinute)}까지 도착") }
+    }
+
+    Label("반복")
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        listOf(false to "한 번만", true to "매주 반복").forEachIndexed { index, (weekly, text) ->
+            SegmentedButton(form.weekly == weekly, { edit(form.copy(weekly = weekly)) },
+                SegmentedButtonDefaults.itemShape(index, 2), enabled = enabled) { Text(text) }
+        }
+    }
+    if (form.weekly) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("월", "화", "수", "목", "금", "토", "일").forEachIndexed { index, day ->
+                val bit = 1 shl index
+                FilterChip(form.repeatMask and bit != 0, { edit(form.copy(days = form.repeatMask xor bit)) },
+                    { Text(day) }, enabled = enabled)
+            }
+        }
+    }
+
+    Label("어디로 가나요?")
+    PlaceField(form.place.text, "도착 장소 검색", enabled, open = { searching = "place" }) { edit(form.copy(place = form.place.copy(text = ""))) }
+    PlaceField(form.origin.text, "출발지 (비우면 현재 위치)", enabled, open = { searching = "origin" }) {
+        edit(form.copy(origin = form.origin.copy(text = "", point = null)))
+    }
+
+    Label("이동 수단")
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        TravelMode.entries.forEach { mode ->
+            FilterChip(form.mode == mode, { edit(form.copy(mode = mode)) }, { Text(mode.label) }, enabled = enabled)
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val number = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next)
+        OutlinedTextField(form.travelMinutes, { edit(form.copy(travelMinutes = it.filter(Char::isDigit).take(3))) },
+            Modifier.weight(1f), enabled = enabled, label = { Text("이동 시간(분)") }, singleLine = true, keyboardOptions = number)
+        OutlinedTextField(form.prepMinutes, { edit(form.copy(prepMinutes = it.filter(Char::isDigit).take(3))) },
+            Modifier.weight(1f), enabled = enabled, label = { Text("준비 시간(분)") }, singleLine = true, keyboardOptions = number)
+    }
+    form.guess()?.let { minutes ->
+        if (form.travelMinutes != minutes.toString()) {
+            AssistChip({ edit(form.copy(travelMinutes = minutes.toString())) }, { Text("거리로 어림하면 약 ${minutes}분 · 적용") }, enabled = enabled)
+        }
+    }
+
+    if (showItems) ItemsEditor(form, enabled, edit)
+
+    Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { edit(form.copy(alertEnabled = !form.alertEnabled)) },
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("출발 알림 받기")
+            Text(if (form.travelMinutes.isBlank()) "이동 시간을 넣어야 알림이 울려요" else "준비 시작 시각에 알려 드려요",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(form.alertEnabled, { edit(form.copy(alertEnabled = it)) }, enabled = enabled)
+    }
+
+    form.error()?.takeIf { form.title.isNotBlank() }?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
+    searching?.let { target ->
+        val origin = target == "origin"
+        PlaceSearchDialog(if (origin) "출발지 검색" else "장소 검색", if (origin) form.origin.text else form.place.text, places,
+            dismiss = { searching = null }) { picked ->
+            searching = null
+            edit(if (origin) form.copy(origin = picked) else form.copy(place = picked))
+        }
+    }
+}
+
+@Composable
+private fun Label(text: String) {
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp))
+}
+
+@Composable
+private fun PlaceField(value: String, hint: String, enabled: Boolean, open: () -> Unit, clear: () -> Unit) {
+    Surface(Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = open), shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Place, null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(8.dp))
+            Text(value.ifBlank { hint }, Modifier.weight(1f).padding(vertical = 10.dp),
+                color = if (value.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+            if (value.isNotBlank() && enabled) IconButton(clear) { Icon(Icons.Filled.Clear, contentDescription = "지우기") }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ItemsEditor(form: ScheduleForm, enabled: Boolean, edit: (ScheduleForm) -> Unit) {
+    val name = form.itemInput.trim()
+    val canAdd = enabled && preparationNameError(name) == null && name !in form.items
+    fun add() {
+        if (canAdd) edit(form.copy(items = form.items + name, itemInput = ""))
+    }
+    Label("준비물")
+    if (form.items.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            form.items.forEach { item ->
+                InputChip(true, { edit(form.copy(items = form.items - item)) }, { Text(item) }, enabled = enabled,
+                    trailingIcon = { Icon(Icons.Filled.Clear, contentDescription = "$item 빼기", Modifier.size(16.dp)) })
+            }
+        }
+    }
+    OutlinedTextField(form.itemInput, { edit(form.copy(itemInput = it)) }, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
+        placeholder = { Text("예) 노트북 충전기") },
+        trailingIcon = { TextButton(::add, enabled = canAdd) { Text("추가") } },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }))
+}

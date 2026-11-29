@@ -1,0 +1,110 @@
+package com.godam.tm.app
+
+import com.godam.tm.domain.*
+import java.time.LocalDate
+import java.util.UUID
+
+/**
+ * 등록 시트와 수정 화면이 같이 쓰는 입력 상태.
+ * 새 일정은 한 시간 길이로 입력하고, 기존 일정은 저장된 길이를 사용한다.
+ */
+internal data class ScheduleForm(
+    val title: String = "",
+    val date: LocalDate,
+    val arrivalMinute: Int = 9 * 60,
+    val weekly: Boolean = false,
+    val days: Int = 0,
+    val place: RoutePlace = RoutePlace(),
+    val origin: RoutePlace = RoutePlace(),
+    val mode: TravelMode = TravelMode.TRANSIT,
+    val travelMinutes: String = "",
+    val prepMinutes: String = "20",
+    val items: List<String> = emptyList(),
+    val itemInput: String = "",
+    val alertEnabled: Boolean = true,
+    val original: Schedule? = null,
+) {
+    /** 매주 반복이면서 요일을 하나도 안 골랐다면 일정 날짜의 요일로 본다. */
+    val repeatMask: Int get() = if (!weekly) 0 else days.takeIf { it != 0 } ?: (1 shl (date.dayOfWeek.value - 1))
+
+    fun error(): String? {
+        val travel = travelMinutes.trim()
+        return when {
+            title.isBlank() -> "일정 이름을 입력해 주세요."
+            title.trim().length > 100 -> "일정 이름은 100자 이내로 입력해 주세요."
+            place.text.trim().length > 200 -> "장소는 200자 이내로 입력해 주세요."
+            travel.isNotEmpty() && (travel.toIntOrNull() ?: 0) !in 1..600 -> "이동 시간은 1분에서 600분 사이로 입력해 주세요."
+            (prepMinutes.trim().toIntOrNull() ?: -1) !in 0..240 -> "준비 시간은 0분에서 240분 사이로 입력해 주세요."
+            else -> null
+        }
+    }
+
+    /** 출발지와 장소 좌표가 모두 있으면 직선거리로 이동 시간을 어림한다. */
+    fun guess(): Int? {
+        val from = origin.point ?: GeoPoint.parse(origin.text) ?: return null
+        val to = place.point ?: GeoPoint.parse(place.text) ?: return null
+        return guessTravelMinutes(from, to, mode)
+    }
+
+    fun toSchedule(id: String = original?.id ?: UUID.randomUUID().toString()): Schedule {
+        val arrival = arrivalMinute.coerceIn(0, 1438)
+        val duration = original?.let { it.endMinute - it.startMinute } ?: 60
+        return Schedule(
+            id = id,
+            title = title.trim(),
+            date = date,
+            startMinute = arrival,
+            endMinute = minOf(arrival + duration, 1439),
+            location = place.text.trim(),
+            repeatMask = repeatMask,
+            departure = plan(),
+            alertEnabled = alertEnabled,
+        )
+    }
+
+    private fun plan(): DeparturePlan? {
+        val minutes = travelMinutes.trim().toIntOrNull()?.takeIf { it > 0 } ?: return null
+        val route = RouteInput(
+            origin = origin.takeIf { it.text.isNotBlank() } ?: RoutePlace(CURRENT_LOCATION),
+            destination = place.takeIf { it.text.isNotBlank() } ?: RoutePlace(title.trim()),
+            mode = mode,
+        )
+        val prepare = prepMinutes.trim().toInt()
+        val old = original?.departure
+        // 이동 시간과 경로를 그대로 두었다면 이전에 받은 값(조회 시각 포함)을 유지한다.
+        val estimate = if (old != null && old.route == route && (old.estimate.seconds + 59) / 60 == minutes.toLong()) old.estimate
+            else TravelEstimate(minutes * 60L)
+        return DeparturePlan(route, prepare, estimate, old?.refreshOnConnect == true && estimate == old.estimate)
+    }
+
+    companion object {
+        const val CURRENT_LOCATION = "현재 위치"
+
+        fun blank(date: LocalDate, prefs: UserPreferences) = ScheduleForm(
+            date = date,
+            origin = prefs.origin,
+            mode = prefs.departure.mode,
+            prepMinutes = prefs.departure.preparationMinutes.toString(),
+        )
+
+        fun from(schedule: Schedule, items: List<String>, prefs: UserPreferences): ScheduleForm {
+            val plan = schedule.departure
+            return ScheduleForm(
+                title = schedule.title,
+                date = schedule.date,
+                arrivalMinute = schedule.startMinute,
+                weekly = schedule.repeatMask != 0,
+                days = schedule.repeatMask,
+                place = plan?.route?.destination?.takeIf { it.text == schedule.location } ?: RoutePlace(schedule.location),
+                // 출발지를 비워 저장한 일정은 "현재 위치"가 들어 있다. 입력 칸에는 다시 빈칸으로 보여 준다.
+                origin = plan?.route?.origin?.let { if (it.text == CURRENT_LOCATION && it.point == null) RoutePlace() else it } ?: prefs.origin,
+                mode = plan?.route?.mode ?: prefs.departure.mode,
+                travelMinutes = plan?.let { ((it.estimate.seconds + 59) / 60).toString() }.orEmpty(),
+                prepMinutes = (plan?.preparationMinutes ?: prefs.departure.preparationMinutes).toString(),
+                items = items,
+                alertEnabled = schedule.alertEnabled,
+                original = schedule,
+            )
+        }
+    }
+}

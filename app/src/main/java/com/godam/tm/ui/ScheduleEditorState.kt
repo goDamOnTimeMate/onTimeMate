@@ -17,7 +17,7 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.util.UUID
 
-/** The same write ID follows a new draft through edits, retries and process restoration. */
+/** 새 일정은 수정·재시도·복원을 거쳐도 같은 ID로 저장한다. 그래야 두 번 저장되지 않는다. */
 internal class ScheduleEditorState(private val state: SavedStateHandle) {
     var draft by mutableStateOf(state.get<Bundle>("draft")?.scheduleDraft())
         private set

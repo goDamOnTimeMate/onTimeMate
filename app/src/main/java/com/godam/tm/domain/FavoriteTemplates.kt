@@ -1,6 +1,6 @@
 package com.godam.tm.domain
 
-/** Templates keep user input, never a provider result or an old device location fix. */
+/** 자주 쓰는 항목에는 사용자가 입력한 값만 남긴다. 지도 검색 결과나 예전 위치는 저장하지 않는다. */
 object FavoriteTemplates {
     fun from(schedule: Schedule, withSchedule: Boolean): DepartureFavorite? {
         val plan = schedule.departure ?: return null

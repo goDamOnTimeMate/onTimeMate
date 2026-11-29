@@ -18,7 +18,7 @@ internal class LocalScheduleModel(
     private val state: SavedStateHandle,
     today: LocalDate,
 ) : ViewModel() {
-    // Activity intent extras also seed SavedStateHandle. Older builds stored an epoch day at "day".
+    // 인텐트 extra도 SavedStateHandle에 들어온다. 예전 빌드는 "day"에 날짜 숫자를 저장했다.
     private val restoredDay = state.get<Long>("calendarEpochDay") ?: (state.get<Any>("day") as? Long)
     var day by mutableStateOf(LocalDate.ofEpochDay(restoredDay ?: today.toEpochDay())); private set
     var selected by mutableStateOf(state.get<String>("selected")); private set
@@ -94,7 +94,7 @@ internal class LocalScheduleModel(
     fun save() {
         val schedule = editor.scheduleToSave() ?: return
         run("일정을 저장하지 못했습니다. 입력을 확인하고 다시 시도하세요.") {
-            // A process can stop after SQLite commits but before the editor closes.
+            // SQLite에 저장한 직후, 편집기를 닫기 전에 프로세스가 죽을 수 있다.
             val committed = selected == null && rows.value.any { it == schedule }
             if (!committed) schedules.save(schedule, isNew = selected == null)
             editor.close()
