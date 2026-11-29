@@ -10,6 +10,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.widget.RemoteViews
 import com.godam.tm.MainActivity
 import com.godam.tm.R
 import com.godam.tm.data.SharedPreferenceStore
@@ -70,21 +71,30 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
         val plan = requireNotNull(schedule.departure)
         val leave = arrivalAt(alarm.day, schedule.startMinute, zone).minusSeconds(plan.estimate.seconds)
         val leaveTime = DateTimeFormatter.ofPattern("HH:mm").format(leave.atZone(zone))
-        val body = buildString {
-            append(schedule.title)
-            if (schedule.location.isNotBlank()) append(" · ${schedule.location}")
-            append("\n권장 출발 시각 $leaveTime · 예상 이동 ${(plan.estimate.seconds + 59) / 60}분")
-            append("\n${preparation.label}")
-            append("\n잠금 해제 후 확인")
+        val detail = detailIntent(schedule.id, alarm.day)
+        val compact = RemoteViews(app.packageName, R.layout.notification_departure_compact).apply {
+            setTextViewText(R.id.departure_title, preferences.notificationTone.title)
+            setTextViewText(R.id.departure_summary, "${schedule.title} · 권장 출발 $leaveTime")
+        }
+        val expanded = RemoteViews(app.packageName, R.layout.notification_departure_expanded).apply {
+            setTextViewText(R.id.departure_title, preferences.notificationTone.title)
+            setTextViewText(R.id.departure_schedule, schedule.title)
+            setTextViewText(R.id.departure_location, schedule.location.ifBlank { "목적지 미입력" })
+            setTextViewText(R.id.departure_details,
+                "권장 출발 시각 $leaveTime · 예상 이동 ${plan.route.mode.label} ${(plan.estimate.seconds + 59) / 60}분")
+            setTextViewText(R.id.departure_preparation, preparation.label)
+            setOnClickPendingIntent(R.id.departure_open, detail)
         }
         val notification = Notification.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(preferences.notificationTone.title)
             .setContentText("${schedule.title} · 권장 출발 시각 $leaveTime")
-            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setStyle(Notification.DecoratedCustomViewStyle())
+            .setCustomContentView(compact)
+            .setCustomBigContentView(expanded)
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setContentIntent(detailIntent(schedule.id, alarm.day))
+            .setContentIntent(detail)
             .setAutoCancel(true)
             .setOnlyAlertOnce(onlyIfVisible)
             .addExtras(Bundle().apply { putString(ALARM_TOKEN, alarm.token) })
