@@ -138,16 +138,14 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
                     Page.CHECKS -> ChecklistsScreen(model, date)
                     Page.MY -> SettingsPane(model, { dialog = "permission" }, ::openNotification,
                         { draft = model.draft; page = Page.DRAFT })
-                    Page.DETAIL -> if (row == null || !row.occursOn(LocalDate.ofEpochDay(detailDay))) Text("해당 일정이 없습니다.") else {
-                        Text(row.title, style = MaterialTheme.typography.titleLarge)
-                        ChecklistPane(model, row, LocalDate.ofEpochDay(detailDay))
-                        OccurrenceAlerts(model, row, LocalDate.ofEpochDay(detailDay))
-                        if (interruptedPage == null) {
-                            Button({ initialTitle = row.title; title = row.title; seconds = null; presetId = null; page = Page.EDIT }) { Text("일정 수정") }
-                            TextButton({ calculation(Page.DETAIL) }) { Text("출발 시각 계산") }
-                            TextButton({ dialog = "delete" }) { Text("일정 삭제") }
-                        }
-                    }
+                    Page.DETAIL -> if (row == null || !row.occursOn(LocalDate.ofEpochDay(detailDay))) Text("해당 일정이 없습니다.") else
+                        DepartureConfirmationPane(model, row, LocalDate.ofEpochDay(detailDay), interruptedPage != null,
+                            { if (interruptedPage != null) {
+                                page = requireNotNull(interruptedPage); selected = interruptedId
+                                detailDay = interruptedDay; interruptedPage = null
+                            } else request(tab) },
+                            { initialTitle = row.title; title = row.title; seconds = null; presetId = null; page = Page.EDIT },
+                            { calculation(Page.DETAIL) }, { dialog = "delete" })
                     Page.EDIT -> EditorPane(title, { title = it }, { candidateId = presetId ?: model.presets.firstOrNull()?.id; dialog = "preset" }, { calculation(Page.EDIT) }, model.updating) {
                         val estimate = seconds?.let { TravelEstimate(it, fetched?.let(java.time.Instant::ofEpochMilli), cached) }
                         model.save(selected, title, estimate, date, preset) { navigate(Page.CALENDAR) }

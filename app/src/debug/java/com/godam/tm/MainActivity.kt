@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
     private var link by mutableStateOf<DetailLink?>(null)
     private fun readLink(intent: Intent): DetailLink? {
         val id = intent.getStringExtra("scheduleId") ?: return null
+        if (id == REAL_ALARM_TEST_ID) return null
         val date = intent.getStringExtra("day") ?: return null
         return runCatching { DetailLink(id, LocalDate.parse(date)) }.getOrNull()
     }
