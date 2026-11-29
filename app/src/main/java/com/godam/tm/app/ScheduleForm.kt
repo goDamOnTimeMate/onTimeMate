@@ -6,7 +6,7 @@ import java.util.UUID
 
 /**
  * 등록 시트와 수정 화면이 같이 쓰는 입력 상태.
- * 사용자는 "언제까지 도착"만 고르고, 끝나는 시각은 저장할 때 한 시간 뒤로 채운다.
+ * 새 일정은 한 시간 길이로 입력하고, 기존 일정은 저장된 길이를 사용한다.
  */
 internal data class ScheduleForm(
     val title: String = "",
@@ -20,6 +20,7 @@ internal data class ScheduleForm(
     val travelMinutes: String = "",
     val prepMinutes: String = "20",
     val items: List<String> = emptyList(),
+    val itemInput: String = "",
     val alertEnabled: Boolean = true,
     val original: Schedule? = null,
 ) {
@@ -47,12 +48,13 @@ internal data class ScheduleForm(
 
     fun toSchedule(id: String = original?.id ?: UUID.randomUUID().toString()): Schedule {
         val arrival = arrivalMinute.coerceIn(0, 1438)
+        val duration = original?.let { it.endMinute - it.startMinute } ?: 60
         return Schedule(
             id = id,
             title = title.trim(),
             date = date,
             startMinute = arrival,
-            endMinute = minOf(arrival + 60, 1439),
+            endMinute = minOf(arrival + duration, 1439),
             location = place.text.trim(),
             repeatMask = repeatMask,
             departure = plan(),

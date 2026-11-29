@@ -125,6 +125,64 @@ class DepartureAlarmsTest {
         assertTrue(os.visible.isEmpty())
     }
 
+    @Test fun deniedAndFailedSnoozesLeaveTheDeliveredOccurrenceAvailableForRetry() = runBlocking {
+        val row = schedule()
+        service.save(row, true)
+        val first = os.pending.getValue(row.id)
+        clock.time = first.trigger
+        service.deliver(row.id, first.token)
+        val delivered = records.all.single()
+
+        os.allowed = AlarmAccess(false, true)
+        assertFalse(service.snooze(row.id, today))
+        assertNotNull(service.state.value.error)
+        assertEquals(delivered, records.all.single())
+        assertTrue(row.id in os.visible)
+
+        os.allowed = AlarmAccess(true, true)
+        os.fail = true
+        assertFalse(service.snooze(row.id, today))
+        assertEquals(delivered, records.all.single())
+        assertTrue(row.id in os.visible)
+        assertTrue(os.pending.isEmpty())
+
+        os.fail = false
+        assertTrue(service.actOnNotification(row.id, today, delivered.token, snooze = true))
+        assertFalse(service.actOnNotification(row.id, today, delivered.token, snooze = false))
+        val next = os.pending.getValue(row.id)
+        assertEquals(clock.time.plusSeconds(300), next.trigger)
+        assertEquals(next, records.all.single())
+        assertFalse(row.id in os.visible)
+    }
+
+    @Test fun timeZoneChangeReplacesWallClockReservationAndRetainsSnoozeAndCompletion() = runBlocking {
+        val future = schedule("future")
+        val deferred = schedule("deferred")
+        val left = schedule("left")
+        service.save(future, true)
+        service.save(deferred, true)
+        service.save(left, true)
+        val futureBefore = os.pending.getValue(future.id)
+        assertTrue(service.snooze(deferred.id, today))
+        val deferredBefore = os.pending.getValue(deferred.id)
+        assertTrue(service.complete(left.id, today))
+
+        clock.zoneId = ZoneOffset.ofHours(-2)
+        // 화면 복구가 시간대 변경 리시버보다 먼저 실행될 수도 있다.
+        service.restore()
+        service.restoreAfterTimeZoneChange()
+
+        val futureAfter = os.pending.getValue(future.id)
+        assertEquals(futureBefore.trigger.plusSeconds(7_200), futureAfter.trigger)
+        assertNotEquals(futureBefore.token, futureAfter.token)
+        val deferredAfter = os.pending.getValue(deferred.id)
+        assertEquals(deferredBefore.trigger, deferredAfter.trigger)
+        assertEquals(deferredBefore.token, deferredAfter.token)
+        assertEquals(deferredBefore.departure.plusSeconds(7_200), deferredAfter.departure)
+        assertFalse(left.id in os.pending)
+        assertEquals(AlarmPhase.DEPARTED, records.all.single { it.scheduleId == left.id }.phase)
+    }
+
     @Test fun rebootRestoresMissingFutureButSkipsExpiredAlarms() = runBlocking {
         service.save(schedule("future"), true)
         service.save(schedule("expired", start = 480), true)
@@ -173,8 +231,8 @@ class DepartureAlarmsTest {
         assertEquals(today, os.pending.getValue("Aa").departure.atZone(clock.zone).toLocalDate())
     }
 
-    private class TestClock(var time: Instant) : Clock() {
-        override fun getZone(): ZoneId = ZoneOffset.UTC
+    private class TestClock(var time: Instant, var zoneId: ZoneId = ZoneOffset.UTC) : Clock() {
+        override fun getZone(): ZoneId = zoneId
         override fun withZone(zone: ZoneId): Clock = Clock.fixed(time, zone)
         override fun instant() = time
     }

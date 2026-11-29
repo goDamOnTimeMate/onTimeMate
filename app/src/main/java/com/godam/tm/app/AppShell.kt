@@ -26,6 +26,7 @@ import java.time.LocalDate
 internal class Navigator(
     val open: (Page) -> Unit,
     val back: () -> Unit,
+    val close: (Page) -> Unit,
     val select: (Tab) -> Unit,
     /** 캘린더 탭으로 가서 해당 날짜에 등록 시트를 띄운다. */
     val register: (LocalDate) -> Unit,
@@ -42,12 +43,25 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
     val snackbar = remember { SnackbarHostState() }
 
     val nav = remember {
+        fun close(page: Page) {
+            val index = stack.lastIndexOf(page)
+            if (index < 0) return
+            stack = stack.toMutableList().apply { removeAt(index) }
+            if (page !in stack) holder.removeState(page.encode())
+        }
+
+        fun clearStack() {
+            stack.forEach { holder.removeState(it.encode()) }
+            stack = emptyList()
+        }
+
         Navigator(
-            open = { page -> stack = stack + page },
-            back = { stack = stack.dropLast(1) },
-            select = { stack = emptyList(); tab = it },
+            open = { page -> if (stack.lastOrNull() != page) stack = stack + page },
+            back = { stack.lastOrNull()?.let(::close) },
+            close = ::close,
+            select = { clearStack(); tab = it },
             register = { day ->
-                stack = emptyList()
+                clearStack()
                 tab = Tab.CALENDAR
                 calendarDay = day.toEpochDay()
                 registerDay = day.toEpochDay()
@@ -55,12 +69,22 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
         )
     }
 
+    val notificationOpen = stack.any { it is Page.Detail && it.fromNotification }
     LaunchedEffect(link) {
-        link?.let { nav.open(Page.Detail(it.id, it.date)); consumeLink() }
+        if (link != null) {
+            val next = Page.Detail(link.id, link.date, fromNotification = true)
+            val current = stack.lastOrNull()
+            if (current != next) {
+                if (current is Page.Detail && current.fromNotification) nav.close(current)
+                nav.open(next)
+            }
+            consumeLink()
+        }
     }
     // 처음 설치했을 때 한 번만 권한 안내를 보여 준다.
-    LaunchedEffect(prefs.permissionsShown) {
-        if (!prefs.permissionsShown && stack.none { it == Page.Permissions }) nav.open(Page.Permissions)
+    LaunchedEffect(prefs.permissionsShown, link, notificationOpen) {
+        if (!prefs.permissionsShown && link == null && !notificationOpen && Page.Permissions !in stack)
+            nav.open(Page.Permissions)
     }
     LaunchedEffect(model.message) {
         model.message?.let { snackbar.showSnackbar(it); model.message = null }
@@ -85,8 +109,13 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
                         Tab.TODO -> TodoScreen(model)
                         Tab.MY -> MyScreen(model, nav)
                     }
-                    is Page.Detail -> DetailScreen(model, nav, page.id, page.day)
-                    is Page.Edit -> EditScreen(model, nav, page.id, page.day)
+                    is Page.Detail -> DetailScreen(model, nav, page)
+                    is Page.Edit -> EditScreen(model, page.id, close = { nav.close(page) }) { saved ->
+                        val parent = stack.getOrNull(stack.lastIndexOf(page) - 1)
+                        nav.close(page)
+                        if (parent is Page.Detail && parent.id == page.id && parent.day == page.day && !saved.occursOn(page.day))
+                            nav.close(parent)
+                    }
                     Page.Settings -> SettingsScreen(model, nav)
                     Page.Suggestion -> SuggestionScreen(model, nav)
                     Page.Permissions -> PermissionScreen(model, nav)
@@ -94,8 +123,13 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
             }
         }
     }
-    registerDay?.let { day ->
-        RegisterSheet(model, LocalDate.ofEpochDay(day), close = { registerDay = null })
+    if (!notificationOpen) registerDay?.let { day ->
+        holder.SaveableStateProvider("registration") {
+            RegisterSheet(model, LocalDate.ofEpochDay(day), close = {
+                registerDay = null
+                holder.removeState("registration")
+            })
+        }
     }
 }
 

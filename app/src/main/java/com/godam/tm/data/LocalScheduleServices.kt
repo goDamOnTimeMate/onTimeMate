@@ -2,6 +2,7 @@ package com.godam.tm.data
 
 import com.godam.tm.domain.*
 import java.time.Clock
+import java.time.LocalDate
 
 /** 일정 쓰기는 항상 알림 조정(DepartureAlarms)을 거친다. 기기 알림이 없을 때도 마찬가지다. */
 internal class LocalScheduleServices(
@@ -20,9 +21,34 @@ internal class LocalScheduleServices(
     val favorites: FavoriteStore = SqliteFavorites(access)
     val alerts: DepartureAlerts = coordinator
 
+    suspend fun saveWithPreparations(schedule: Schedule, isNew: Boolean, items: List<String>): PreparationData =
+        coordinator.saveWithPreparations(schedule.id) {
+            sharedSchedules.saveAndPublish {
+                access.write {
+                    val names = items.map(String::trim).filter(String::isNotEmpty).distinct()
+                    val existing = preparations().forSchedule(schedule.id)
+                    val saved = if (isNew) find(schedule.id) else null
+                    if (saved != null) {
+                        // 프로세스 종료 직전에 이미 반영된 등록은 같은 작성 ID로 복구한다.
+                        check(saved == schedule && existing.map { it.name }.toSet() == names.toSet())
+                    } else {
+                        save(schedule, isNew)
+                        existing.filter { it.name !in names }.forEach { deletePreparation(it.id) }
+                        names.filter { name -> existing.none { it.name == name } }.forEach { name ->
+                            savePreparation(PreparationItem(scheduleId = schedule.id, name = name), isNew = true)
+                        }
+                    }
+                    loadAll() to preparations()
+                }
+            }
+        }
+
     /** 알림 리시버가 예약 토큰으로 알림을 띄울 때 쓴다. */
     suspend fun deliver(id: String, token: String) = coordinator.deliver(id, token)
+    suspend fun actOnNotification(id: String, day: LocalDate, token: String, snooze: Boolean) =
+        coordinator.actOnNotification(id, day, token, snooze)
     suspend fun restoreAfterBoot() = coordinator.restoreAfterBoot()
+    suspend fun restoreAfterTimeZoneChange() = coordinator.restoreAfterTimeZoneChange()
 }
 
 private object UnavailableAlarmDelivery : AlarmDelivery {

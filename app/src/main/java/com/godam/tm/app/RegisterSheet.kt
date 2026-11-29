@@ -10,34 +10,50 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
+import java.util.UUID
 
 /** + 버튼이나 캘린더의 "추가"로 여는 등록 시트. 캘린더를 보면서 바로 등록한다. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RegisterSheet(model: AppModel, day: LocalDate, close: () -> Unit) {
     val prefs by model.prefs.collectAsState()
-    var form by remember(day) { mutableStateOf(ScheduleForm.blank(day, prefs)) }
+    val initial = remember(day) { ScheduleForm.blank(day, prefs) }
+    val id = rememberSaveable(day) { UUID.randomUUID().toString() }
+    var form by rememberSaveable(day, stateSaver = scheduleFormSaver()) { mutableStateOf(initial) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
-    val dirty by rememberUpdatedState(form.title.isNotBlank() || form.place.text.isNotBlank())
+    val dirty by rememberUpdatedState(form != initial)
+    val saveError = model.scheduleSaveError(id)
+    fun discard() { model.clearScheduleSaveError(id); close() }
     // 처음에는 절반만 올려서 뒤의 캘린더가 보이게 하고, 끌어올리면 전체 입력 칸이 나온다.
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = false, confirmValueChange = { target ->
-        if (target == SheetValue.Hidden && dirty) { confirmDiscard = true; false } else true
+        if (target != SheetValue.Hidden) true
+        else if (model.busy) false
+        else if (dirty) { confirmDiscard = true; false }
+        else true
     })
 
-    ModalBottomSheet(onDismissRequest = { if (dirty) confirmDiscard = true else close() }, sheetState = sheet) {
+    ModalBottomSheet(onDismissRequest = {
+        if (!model.busy) {
+            if (dirty) confirmDiscard = true else discard()
+        }
+    }, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("일정 등록", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            ScheduleFormFields(form, model.places, enabled = !model.busy, edit = { form = it }, showItems = true)
-            Button({ model.saveSchedule(form.toSchedule(), isNew = true, items = form.items) { close() } },
+            ScheduleFormFields(form, model.places, enabled = !model.busy, edit = {
+                form = it
+                model.clearScheduleSaveError(id)
+            }, showItems = true)
+            saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Button({ model.saveSchedule(form.toSchedule(id), isNew = true, items = form.items) { close() } },
                 Modifier.fillMaxWidth().height(52.dp), enabled = !model.busy && form.error() == null) {
-                Text(if (model.busy) "저장하는 중…" else "등록하기")
+                Text(if (model.busy) "저장하는 중…" else if (saveError != null) "다시 저장" else "등록하기")
             }
         }
     }
     if (confirmDiscard) {
         AlertDialog(onDismissRequest = { confirmDiscard = false }, title = { Text("작성 중인 일정을 버릴까요?") },
-            confirmButton = { TextButton({ confirmDiscard = false; close() }) { Text("버리기") } },
+            confirmButton = { TextButton({ confirmDiscard = false; discard() }) { Text("버리기") } },
             dismissButton = { TextButton({ confirmDiscard = false }) { Text("계속 쓰기") } })
     }
 }

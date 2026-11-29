@@ -24,6 +24,12 @@ internal class SharedScheduleStore(private val store: ScheduleStore) : ScheduleS
         store.delete(id).also { snapshot.value = it }
     }
 
+    suspend fun <T> saveAndPublish(write: suspend () -> Pair<List<Schedule>, T>): T = mutex.withLock {
+        val (rows, result) = write()
+        snapshot.value = rows
+        result
+    }
+
     override suspend fun refresh(original: Schedule, estimate: TravelEstimate): Schedule? = mutex.withLock {
         // 화면이 목록을 처음 읽기 전에 백그라운드 갱신이 먼저 올 수 있다.
         val current = snapshot.value

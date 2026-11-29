@@ -2,6 +2,7 @@ package com.godam.tm.alarm
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -25,11 +26,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.godam.tm.TmApplication
+import com.godam.tm.DetailLink
 import com.godam.tm.app.AppModel
 import com.godam.tm.app.Occurrence
 import com.godam.tm.app.minutesLabel
 import com.godam.tm.data.GeocoderPlaceSearch
 import com.godam.tm.domain.timeLabel
+import com.godam.tm.scheduleDetailLink
 import com.godam.tm.ui.Coral
 import com.godam.tm.ui.TmTheme
 import kotlinx.coroutines.delay
@@ -41,6 +44,7 @@ import java.time.format.DateTimeFormatter
  * 다시 알림 / 출발 완료를 고르고, 아래에서 준비물을 바로 체크할 수 있다.
  */
 class AlarmActivity : ComponentActivity() {
+    private var target by mutableStateOf<DetailLink?>(null)
     private val model by viewModels<AppModel> {
         viewModelFactory {
             initializer {
@@ -54,10 +58,27 @@ class AlarmActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         showOverLockScreen()
         enableEdgeToEdge()
-        val id = intent.getStringExtra(EXTRA_ID)
-        val day = intent.getStringExtra(EXTRA_DAY)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        if (id == null || day == null) { finish(); return }
-        setContent { TmTheme { AlarmScreen(model, id, day, ::finish) } }
+        target = intent.scheduleDetailLink()
+        if (target == null) { finish(); return }
+        setContent {
+            TmTheme {
+                target?.let { shown ->
+                    key(shown) {
+                        AlarmScreen(model, shown.id, shown.date) {
+                            if (target == shown) finish()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val incoming = intent.scheduleDetailLink() ?: return
+        setIntent(intent)
+        if (target != incoming) model.message = null
+        target = incoming
     }
 
     private fun showOverLockScreen() {
@@ -75,6 +96,8 @@ class AlarmActivity : ComponentActivity() {
         private const val EXTRA_ID = "scheduleId"
         private const val EXTRA_DAY = "day"
         fun intent(context: Context, id: String, day: LocalDate): Intent = Intent(context, AlarmActivity::class.java)
+            .setData(Uri.Builder().scheme(context.packageName).authority("alarm-screen")
+                .appendPath(id).appendPath(day.toString()).build())
             .putExtra(EXTRA_ID, id).putExtra(EXTRA_DAY, day.toString())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
     }
@@ -119,6 +142,9 @@ private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, close: () -
                 Button({ model.complete(id, day, close) }, Modifier.weight(1f).height(56.dp), enabled = !model.busy) {
                     Text("지금 출발했어요")
                 }
+            }
+            model.message?.let { message ->
+                Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
             }
             Spacer(Modifier.height(24.dp))
             Checklist(model, id, day, Modifier.weight(1f, fill = false))

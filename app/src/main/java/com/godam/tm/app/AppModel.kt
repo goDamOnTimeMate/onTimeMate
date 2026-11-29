@@ -32,6 +32,7 @@ internal class AppModel(
     var draft by mutableStateOf(""); private set
     var loaded by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
+    private var failedScheduleId by mutableStateOf<String?>(null)
     /** 화면 아래 스낵바로 한 번 보여 주고 지운다. */
     var message by mutableStateOf<String?>(null)
 
@@ -52,17 +53,16 @@ internal class AppModel(
         loaded = true
     }
 
-    /** 일정과 준비물 이름을 함께 저장한다. 준비물은 일정이 먼저 있어야 저장할 수 있다. */
+    fun scheduleSaveError(id: String): String? = saveError.takeIf { failedScheduleId == id }
+
+    fun clearScheduleSaveError(id: String) {
+        if (failedScheduleId == id) failedScheduleId = null
+    }
+
     fun saveSchedule(schedule: Schedule, isNew: Boolean, items: List<String>, done: (Schedule) -> Unit = {}) =
-        launch("일정을 저장하지 못했어요. 입력을 확인해 주세요.") {
-            services.schedules.save(schedule, isNew)
-            val wanted = items.map(String::trim).filter(String::isNotEmpty).distinct()
-            val existing = preparations.forSchedule(schedule.id)
-            existing.filter { it.name !in wanted }.forEach { services.preparations.delete(it.id) }
-            wanted.filter { name -> existing.none { it.name == name } }.forEach {
-                services.preparations.save(PreparationItem(scheduleId = schedule.id, name = it), true)
-            }
-            preparations = services.preparations.load()
+        launch(saveError, onFailure = { failedScheduleId = schedule.id }) {
+            clearScheduleSaveError(schedule.id)
+            preparations = services.saveWithPreparations(schedule, isNew, items)
             services.alerts.refreshPreparations()
             message = if (isNew) "일정을 등록했어요." else "일정을 수정했어요."
             done(schedule)
@@ -105,15 +105,21 @@ internal class AppModel(
     }
 
     fun snooze(id: String, day: LocalDate, done: () -> Unit = {}) = launch("알림을 다시 예약하지 못했어요.") {
-        services.alerts.snooze(id, day)
-        message = "5분 뒤에 다시 알려 드릴게요."
-        done()
+        if (services.alerts.snooze(id, day)) {
+            message = "5분 뒤에 다시 알려 드릴게요."
+            done()
+        } else {
+            message = services.alerts.state.value.error ?: "알림을 다시 예약하지 못했어요."
+        }
     }
 
     fun complete(id: String, day: LocalDate, done: () -> Unit = {}) = launch("출발 기록을 남기지 못했어요.") {
-        services.alerts.complete(id, day)
-        message = "잘 다녀오세요!"
-        done()
+        if (services.alerts.complete(id, day)) {
+            message = "잘 다녀오세요!"
+            done()
+        } else {
+            message = services.alerts.state.value.error ?: "출발 기록을 남기지 못했어요."
+        }
     }
 
     fun refreshAlerts() = launch("알림 상태를 확인하지 못했어요.") { services.alerts.restore() }
@@ -134,14 +140,18 @@ internal class AppModel(
      * (예전에는 busy일 때 무시해서, 할 일을 빠르게 두 개 넣으면 두 번째가 사라졌다.)
      * 같은 요청이 두 번 들어가면 안 되는 저장 버튼은 화면에서 busy 동안 막는다.
      */
-    private fun launch(failure: String, block: suspend () -> Unit) {
+    private fun launch(failure: String, onFailure: (String) -> Unit = { message = it }, block: suspend () -> Unit) {
         running++
         busy = true
         viewModelScope.launch {
             try { queue.withLock { block() } }
             catch (cancel: CancellationException) { throw cancel }
-            catch (_: Exception) { message = failure }
+            catch (_: Exception) { onFailure(failure) }
             finally { running--; busy = running > 0 }
         }
+    }
+
+    private companion object {
+        const val saveError = "일정을 저장하지 못했어요. 입력을 유지했으니 다시 저장해 주세요."
     }
 }

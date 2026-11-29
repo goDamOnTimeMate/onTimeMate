@@ -9,25 +9,37 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import java.time.LocalDate
+import com.godam.tm.domain.Schedule
 
 /** 등록된 일정의 제목, 이동 수단, 도착 시간, 준비 시간 등을 고친다. */
 @Composable
-internal fun EditScreen(model: AppModel, nav: Navigator, id: String, day: LocalDate) {
+internal fun EditScreen(model: AppModel, id: String, close: () -> Unit, saved: (Schedule) -> Unit) {
     val rows by model.rows.collectAsState()
     val prefs by model.prefs.collectAsState()
     val schedule = rows.find { it.id == id }
-    if (schedule == null) {
-        Column { PageBar("일정 수정", nav.back); EmptyNote("삭제된 일정이에요.") }
+    if (!model.loaded || schedule == null) {
+        Column {
+            PageBar("일정 수정", close)
+            when {
+                model.loaded -> EmptyNote("삭제된 일정이에요.")
+                model.busy -> EmptyNote("일정을 불러오는 중이에요…")
+                else -> TextButton({ model.load() }) { Text("다시 불러오기") }
+            }
+        }
         return
     }
-    val initial = remember(schedule) {
+    val initial = remember(id) {
         ScheduleForm.from(schedule, model.preparations.forSchedule(id).map { it.name }, prefs)
     }
-    var form by remember(initial) { mutableStateOf(initial) }
+    var form by rememberSaveable(id, stateSaver = scheduleFormSaver(schedule)) { mutableStateOf(initial) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     val changed = form != initial
-    fun leave() { if (changed) confirmLeave = true else nav.back() }
+    val saveError = model.scheduleSaveError(id)
+    fun discard() { model.clearScheduleSaveError(id); close() }
+    fun leave() {
+        if (model.busy) return
+        if (changed) confirmLeave = true else discard()
+    }
     BackHandler(onBack = ::leave)
 
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -38,22 +50,22 @@ internal fun EditScreen(model: AppModel, nav: Navigator, id: String, day: LocalD
                 Text("매주 반복되는 일정이라 모든 날짜에 함께 적용돼요.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            ScheduleFormFields(form, model.places, enabled = !model.busy, edit = { form = it }, showItems = true)
+            ScheduleFormFields(form, model.places, enabled = !model.busy, edit = {
+                form = it
+                model.clearScheduleSaveError(id)
+            }, showItems = true)
+            saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(8.dp))
         }
         Button({
-            model.saveSchedule(form.toSchedule(), isNew = false, items = form.items) { saved ->
-                nav.back()
-                // 날짜나 반복 요일이 바뀌어 원래 날짜에 없으면 상세도 닫는다.
-                if (!saved.occursOn(day)) nav.back()
-            }
+            model.saveSchedule(form.toSchedule(), isNew = false, items = form.items, done = saved)
         }, Modifier.fillMaxWidth().padding(20.dp).height(52.dp), enabled = changed && !model.busy && form.error() == null) {
-            Text(if (model.busy) "저장하는 중…" else "저장")
+            Text(if (model.busy) "저장하는 중…" else if (saveError != null) "다시 저장" else "저장")
         }
     }
     if (confirmLeave) {
         AlertDialog(onDismissRequest = { confirmLeave = false }, title = { Text("수정한 내용을 버릴까요?") },
-            confirmButton = { TextButton({ confirmLeave = false; nav.back() }) { Text("버리기") } },
+            confirmButton = { TextButton({ confirmLeave = false; discard() }) { Text("버리기") } },
             dismissButton = { TextButton({ confirmLeave = false }) { Text("계속 수정") } })
     }
 }
