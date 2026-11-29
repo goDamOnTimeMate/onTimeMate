@@ -97,7 +97,8 @@ fun departureAt(day: LocalDate, minute: Int, zone: ZoneId, plan: DeparturePlan):
 fun nextOccurrence(schedule: Schedule, from: LocalDate): LocalDate? {
     if (schedule.repeatMask == 0) return schedule.date.takeUnless { it.isBefore(from) }
     val start = maxOf(schedule.date, from)
-    return (0L..6L).asSequence().map(start::plusDays).firstOrNull(schedule::occursOn)
+    val searchDays = 7L * (schedule.excludedDays.size + 1L)
+    return (0L until searchDays).asSequence().map(start::plusDays).firstOrNull(schedule::occursOn)
 }
 
 fun nextPlannedSchedule(schedules: List<Schedule>, now: Instant, zone: ZoneId): Pair<Schedule, LocalDate>? {

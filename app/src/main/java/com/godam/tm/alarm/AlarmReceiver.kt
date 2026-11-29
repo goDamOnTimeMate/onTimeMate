@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.godam.tm.TmApplication
-import com.godam.tm.domain.AlarmPhase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,12 +25,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 when (intent.action) {
                     FIRE -> services.deliver(id, token)
                     SNOOZE, COMPLETE -> services.actOnNotification(id, day, token, snooze = intent.action == SNOOZE)
-                    NUDGE -> {
-                        // 그사이 출발 완료나 다시 알림을 눌렀다면 토큰이나 상태가 바뀌어 있다.
-                        services.alerts.restore()
-                        val entry = services.alerts.state.value.entries.find { it.scheduleId == id && it.day == day }
-                        if (entry?.token == token && entry.phase == AlarmPhase.DELIVERED) app.alarmDelivery.nudge(id, token)
-                    }
+                    NUDGE -> services.nudge(id, day, token) { app.alarmDelivery.nudge(id, token) }
                 }
             } finally { pending.finish() }
         }

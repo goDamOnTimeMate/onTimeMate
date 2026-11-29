@@ -70,11 +70,19 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
     }
 
     if (confirmDelete && schedule != null) {
+        val recurring = schedule.repeatMask != 0
         AlertDialog(onDismissRequest = { confirmDelete = false },
-            title = { Text(if (schedule.repeatMask != 0) "반복 일정을 모두 삭제할까요?" else "일정을 삭제할까요?") },
-            text = { Text(if (schedule.repeatMask != 0) "매주 반복되는 모든 날짜에서 사라져요." else "삭제하면 되돌릴 수 없어요.") },
-            confirmButton = { TextButton({ confirmDelete = false; model.deleteSchedule(id) { nav.close(page) } }) {
-                Text("삭제", color = MaterialTheme.colorScheme.error)
+            title = { Text(if (recurring) "어떤 일정을 삭제할까요?" else "일정을 삭제할까요?") },
+            text = {
+                if (recurring) {
+                    TextButton({
+                        confirmDelete = false
+                        model.excludeOccurrence(id, day) { nav.close(page) }
+                    }, enabled = !model.busy) { Text("이 날짜만 제외") }
+                } else Text("삭제하면 되돌릴 수 없어요.")
+            },
+            confirmButton = { TextButton({ confirmDelete = false; model.deleteSchedule(id) { nav.close(page) } }, enabled = !model.busy) {
+                Text(if (recurring) "반복 일정 전체 삭제" else "삭제", color = MaterialTheme.colorScheme.error)
             } },
             dismissButton = { TextButton({ confirmDelete = false }) { Text("취소") } })
     }

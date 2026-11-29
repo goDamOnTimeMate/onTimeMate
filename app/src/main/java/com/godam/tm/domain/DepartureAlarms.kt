@@ -47,6 +47,7 @@ interface AlarmDelivery {
     fun replace(alarm: DepartureAlarm)
     fun cancel(scheduleId: String) // 출발 예약
     fun dismiss(scheduleId: String) // 보이는 알림과 그 알림에 붙은 무응답 재알림
+    fun dismissOccurrence(alarm: DepartureAlarm) = dismiss(alarm.scheduleId)
     fun show(schedule: Schedule, alarm: DepartureAlarm, preparation: PreparationSummary, onlyIfVisible: Boolean = false)
 }
 
@@ -79,6 +80,17 @@ class DepartureAlarms(
 
     internal suspend fun saveWithPreparations(id: String, persist: suspend () -> PreparationData): PreparationData =
         mutate(id, persist)
+
+    internal suspend fun excludeOccurrence(persist: suspend () -> Unit) = mutate(null, persist)
+
+    internal suspend fun nudge(id: String, day: LocalDate, token: String, show: () -> Unit) = mutex.withLock {
+        safely(Unit) {
+            val schedule = schedules.load().find { it.id == id } ?: return@safely
+            val entry = records.load().find { it.scheduleId == id && it.day == day && it.token == token }
+                ?: return@safely
+            if (entry.phase == AlarmPhase.DELIVERED && schedule.alertEnabled && valid(schedule, entry)) show()
+        }
+    }
 
     override suspend fun delete(id: String): List<Schedule> = mutate(null) {
         schedules.delete(id)
@@ -212,7 +224,11 @@ class DepartureAlarms(
                 entries[entries.indexOf(entry)] = updated
             } else if (schedule == null || departure != entry.departure) {
                 delivery.cancel(entry.scheduleId)
-                delivery.dismiss(entry.scheduleId)
+                if (schedule != null && entry.day in schedule.excludedDays) {
+                    if (entry.phase == AlarmPhase.DELIVERED) delivery.dismissOccurrence(entry)
+                } else {
+                    delivery.dismiss(entry.scheduleId)
+                }
                 records.remove(entry.scheduleId, entry.day)
                 entries.remove(entry)
             } else if (schedule.repeatMask != 0 && entry.day < today.minusDays(7) && entry.trigger < now) {
