@@ -150,7 +150,7 @@ private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, close: () -
                 }
             }
             ringing?.takeIf { it.scheduleId == id && it.day == day }?.let { playing ->
-                TextButton(onClick = { AlarmRingingService.silence(playing.token) }) { Text("알람 소리 끄기") }
+                TextButton(onClick = { AlarmRingingService.silence(playing.token) }) { Text("알람 멈추기") }
             }
             model.message?.let { message ->
                 Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))

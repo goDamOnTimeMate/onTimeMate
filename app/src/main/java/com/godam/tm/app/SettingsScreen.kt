@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.godam.tm.BuildConfig
 import com.godam.tm.domain.AlarmDisplayMode
+import com.godam.tm.domain.AlarmSoundMode
 import com.godam.tm.domain.TravelMode
 
 private val prepareChoices = listOf(0, 10, 15, 20, 30, 45, 60)
@@ -53,9 +54,13 @@ internal fun SettingsScreen(model: AppModel, nav: Navigator) {
                 MenuRow(Icons.Filled.Notifications, "출발 알림", trailing = {
                     Switch(prefs.alertsEnabled, { on -> model.updatePrefs { it.copy(alertsEnabled = on) } })
                 }) { model.updatePrefs { it.copy(alertsEnabled = !it.alertsEnabled) } }
-                MenuRow(Icons.Filled.Notifications, "연속 울림", "알람음을 최대 10분간 반복해요.", trailing = {
+                MenuRow(Icons.Filled.Notifications, "연속 울림", "알람음 또는 진동을 최대 10분간 반복해요.", trailing = {
                     Switch(prefs.continuousRinging, { on -> model.updatePrefs { it.copy(continuousRinging = on) } })
                 }) { model.updatePrefs { it.copy(continuousRinging = !it.continuousRinging) } }
+                MenuRow(Icons.Filled.Notifications, "무음·진동 시 연속 울림", prefs.alarmSoundMode.label) { choosing = "alarmSound" }
+                Text("연속 울림을 켰을 때 적용돼요. 방해 금지와 알람 음량은 휴대폰 설정을 따라요.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 36.dp))
                 MenuRow(Icons.Filled.Refresh, "응답이 없을 때 다시 알림", trailing = {
                     Column(horizontalAlignment = Alignment.End) {
                         Switch(prefs.remindAgain, { on -> model.updatePrefs { it.copy(remindAgain = on) } }, enabled = prefs.alertsEnabled)
@@ -96,6 +101,10 @@ internal fun SettingsScreen(model: AppModel, nav: Navigator) {
         "alarmDisplay" -> ChoiceDialog("알람 표시 방식", AlarmDisplayMode.entries.map { it.label }, prefs.alarmDisplayMode.ordinal,
             dismiss = { choosing = null }) { index ->
             model.updatePrefs { it.copy(alarmDisplayMode = AlarmDisplayMode.entries[index]) }
+        }
+        "alarmSound" -> ChoiceDialog("무음·진동 시 연속 울림", AlarmSoundMode.entries.map { it.label }, prefs.alarmSoundMode.ordinal,
+            dismiss = { choosing = null }) { index ->
+            model.updatePrefs { it.copy(alarmSoundMode = AlarmSoundMode.entries[index]) }
         }
         "week" -> ChoiceDialog("캘린더 주 시작", listOf("일요일", "월요일"), if (prefs.weekStartsOnSunday) 0 else 1,
             dismiss = { choosing = null }) { index -> model.updatePrefs { it.copy(weekStartsOnSunday = index == 0) } }

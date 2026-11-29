@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.godam.tm.data.SharedPreferenceStore
 import com.godam.tm.domain.TravelMode
+import com.godam.tm.domain.AlarmSoundMode
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -22,11 +23,12 @@ class SharedPreferenceStoreTest {
             store.save(initial.copy(departure = initial.departure.copy(
                 preparationMinutes = 35,
                 mode = TravelMode.WALK,
-            )))
+            ), alarmSoundMode = AlarmSoundMode.PLAY_ALARM))
 
-            val restored = SharedPreferenceStore(context, name).load().departure
-            assertEquals(35, restored.preparationMinutes)
-            assertEquals(TravelMode.WALK, restored.mode)
+            val restored = SharedPreferenceStore(context, name).load()
+            assertEquals(35, restored.departure.preparationMinutes)
+            assertEquals(TravelMode.WALK, restored.departure.mode)
+            assertEquals(AlarmSoundMode.PLAY_ALARM, restored.alarmSoundMode)
         } finally {
             context.deleteSharedPreferences(name)
         }
