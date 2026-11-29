@@ -38,6 +38,7 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
     var stack by rememberSaveable(stateSaver = PageStackSaver) { mutableStateOf(emptyList<Page>()) }
     var calendarDay by rememberSaveable { mutableLongStateOf(model.today().toEpochDay()) }
     var registerDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var registerWeekly by rememberSaveable { mutableStateOf(false) }
     val prefs by model.prefs.collectAsState()
     val holder = rememberSaveableStateHolder()
     val snackbar = remember { SnackbarHostState() }
@@ -64,6 +65,7 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
                 clearStack()
                 tab = Tab.CALENDAR
                 calendarDay = day.toEpochDay()
+                registerWeekly = false
                 registerDay = day.toEpochDay()
             },
         )
@@ -103,9 +105,13 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
                 when (page) {
                     null -> when (tab) {
                         Tab.HOME -> HomeScreen(model, nav)
-                        Tab.CALENDAR -> CalendarScreen(model, nav, LocalDate.ofEpochDay(calendarDay)) {
-                            calendarDay = it.toEpochDay()
-                        }
+                        Tab.CALENDAR -> CalendarScreen(model, nav, LocalDate.ofEpochDay(calendarDay),
+                            registerWeekly = {
+                                registerWeekly = true
+                                registerDay = it.toEpochDay()
+                            },
+                            select = { calendarDay = it.toEpochDay() },
+                        )
                         Tab.TODO -> TodoScreen(model)
                         Tab.MY -> MyScreen(model, nav)
                     }
@@ -125,7 +131,7 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
     }
     if (!notificationOpen) registerDay?.let { day ->
         holder.SaveableStateProvider("registration") {
-            RegisterSheet(model, LocalDate.ofEpochDay(day), close = {
+            RegisterSheet(model, LocalDate.ofEpochDay(day), weekly = registerWeekly, close = {
                 registerDay = null
                 holder.removeState("registration")
             })
