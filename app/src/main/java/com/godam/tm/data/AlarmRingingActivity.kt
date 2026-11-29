@@ -1,6 +1,8 @@
 package com.godam.tm.data
 
 import android.os.Bundle
+import android.os.Build
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -22,8 +24,13 @@ import java.time.format.DateTimeFormatter
 class AlarmRingingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setShowWhenLocked(true)
-        setTurnScreenOn(true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        }
         val id = intent.getStringExtra("scheduleId") ?: run { finish(); return }
         val day = runCatching { LocalDate.parse(intent.getStringExtra("day")) }.getOrNull()
         val title = intent.getStringExtra("title") ?: "출발 알람"
