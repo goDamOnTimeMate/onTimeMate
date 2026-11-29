@@ -1,6 +1,5 @@
 package com.godam.tm.alarm
 
-import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -28,7 +27,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.godam.tm.TmApplication
 import com.godam.tm.DetailLink
-import com.godam.tm.MainActivity
 import com.godam.tm.app.AppModel
 import com.godam.tm.app.Occurrence
 import com.godam.tm.app.minutesLabel
@@ -66,7 +64,7 @@ class AlarmActivity : ComponentActivity() {
             TmTheme {
                 target?.let { shown ->
                     key(shown) {
-                        AlarmScreen(model, shown.id, shown.date, { openDetail(shown.id, shown.date) }) {
+                        AlarmScreen(model, shown.id, shown.date) {
                             if (target == shown) finish()
                         }
                     }
@@ -94,21 +92,6 @@ class AlarmActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
-    private fun openDetail(id: String, day: LocalDate) {
-        val open = {
-            startActivity(Intent(this, MainActivity::class.java)
-                .putExtra("scheduleId", id).putExtra("day", day.toString())
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-            finish()
-        }
-        val keyguard = getSystemService(KeyguardManager::class.java)
-        if (keyguard.isKeyguardLocked) {
-            keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
-                override fun onDismissSucceeded() = open()
-            })
-        } else open()
-    }
-
     companion object {
         private const val EXTRA_ID = "scheduleId"
         private const val EXTRA_DAY = "day"
@@ -123,7 +106,7 @@ class AlarmActivity : ComponentActivity() {
 private val clock = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
-private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, detail: () -> Unit, close: () -> Unit) {
+private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, close: () -> Unit) {
     val rows by model.rows.collectAsState()
     val schedule = rows.find { it.id == id }
     val now by produceState(model.clock.instant()) { while (true) { delay(1_000); value = model.clock.instant() } }
@@ -160,7 +143,6 @@ private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, detail: () 
                     Text("지금 출발했어요")
                 }
             }
-            TextButton(detail, Modifier.fillMaxWidth()) { Text("일정 상세 보기") }
             model.message?.let { message ->
                 Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
             }

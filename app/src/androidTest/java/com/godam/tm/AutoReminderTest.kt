@@ -1,6 +1,8 @@
 package com.godam.tm
 
 import android.app.PendingIntent
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.godam.tm.alarm.AlarmReceiver
@@ -41,6 +43,13 @@ class AutoReminderTest {
                 clock.now = first.trigger
                 services.deliver(id, first.token)
                 assertEquals(AlarmPhase.DELIVERED, database.alarms().single().phase)
+                val notice = context.getSystemService(NotificationManager::class.java)
+                    .activeNotifications.single { it.tag == id }.notification
+                assertNull(notice.fullScreenIntent)
+                assertNotNull(notice.contentIntent)
+                assertEquals("지금 출발할 시간이에요!", notice.extras.getString(Notification.EXTRA_TITLE))
+                assertTrue(notice.extras.getString(Notification.EXTRA_TEXT).orEmpty().contains("권장 출발 시각"))
+                assertTrue(notice.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString().contains("권장 출발 시각"))
                 assertNotNull(pendingReminder(context, first))
                 assertTrue(services.alerts.complete(id, day))
                 assertNull(pendingReminder(context, first))

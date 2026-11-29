@@ -17,15 +17,6 @@ class TabsAlarmScreenTest {
     @get:Rule val ui = createEmptyComposeRule()
     private val app get() = ApplicationProvider.getApplicationContext<TmApplication>()
 
-    @Test fun alarmScreenOpensTheMatchingScheduleDetail() = withSchedules { first, _ ->
-        ActivityScenario.launch<AlarmActivity>(AlarmActivity.intent(app, first.id, first.date)).use {
-            seen(first.title)
-            ui.onNodeWithText("일정 상세 보기").performClick()
-            seen("일정 상세")
-            seen(first.title)
-        }
-    }
-
     @Test fun reusedAlarmActivityAppliesCompletionToTheNewSchedule() = withSchedules { first, second ->
         val openFirst = AlarmActivity.intent(app, first.id, first.date)
         val openSecond = AlarmActivity.intent(app, second.id, second.date)
