@@ -30,7 +30,7 @@ data class UserPreferences(
     val weekStartsOnSunday: Boolean = true,
     val permissionsShown: Boolean = false,
     val continuousRinging: Boolean = false,
-    val alarmDisplayMode: AlarmDisplayMode = AlarmDisplayMode.CARD,
+    val alarmDisplayMode: AlarmDisplayMode = AlarmDisplayMode.FULL_SCREEN,
     val alarmSoundMode: AlarmSoundMode = AlarmSoundMode.FOLLOW_DEVICE,
 )
 
