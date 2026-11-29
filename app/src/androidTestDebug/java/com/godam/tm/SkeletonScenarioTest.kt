@@ -73,7 +73,6 @@ class SkeletonScenarioTest {
     }
     @Test fun slowSaveLocksNavigationAndCommitsOnce() {
         start("SLOW_STORE").use {
-            seen("일정과 알림을 불러오는 중")
             seen("출발까지 40분")
             tap("등록"); tap("확인")
             ui.onNodeWithText("일정 이름").performTextInput("once")

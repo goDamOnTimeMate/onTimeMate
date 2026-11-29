@@ -13,7 +13,7 @@ class SkeletonSmokeTest {
         tap("모의 알림 열기 · 2026-11-27")
         tap("5분 재알림")
         ui.onNodeWithText("재알림 예약 · 08:05").assertExists()
-        tap("출발 완료")
+        tap("지금 출발할게요")
         ui.onNodeWithText("이 회차 출발 완료").assertExists()
     }
     @Test fun checklistFilterSurvivesATabRoundTrip() {
