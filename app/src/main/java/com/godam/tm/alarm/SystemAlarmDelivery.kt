@@ -71,7 +71,10 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
         val plan = requireNotNull(schedule.departure)
         val leave = arrivalAt(alarm.day, schedule.startMinute, zone).minusSeconds(plan.estimate.seconds)
         val leaveTime = DateTimeFormatter.ofPattern("HH:mm").format(leave.atZone(zone))
-        val detail = detailIntent(schedule.id, alarm.day)
+        val fullScreen = preferences.alarmDisplayMode == AlarmDisplayMode.FULL_SCREEN
+        val open = PendingIntent.getActivity(app, schedule.id.hashCode(),
+            AlarmActivity.intent(app, schedule.id, alarm.day, fullScreen),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val compact = RemoteViews(app.packageName, R.layout.notification_departure_compact).apply {
             setTextViewText(R.id.departure_title, preferences.notificationTone.title)
             setTextViewText(R.id.departure_summary, "${schedule.title} · 권장 출발 $leaveTime")
@@ -83,7 +86,7 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
             setTextViewText(R.id.departure_details,
                 "권장 출발 시각 $leaveTime · 예상 이동 ${plan.route.mode.label} ${(plan.estimate.seconds + 59) / 60}분")
             setTextViewText(R.id.departure_preparation, preparation.label)
-            setOnClickPendingIntent(R.id.departure_open, detail)
+            setOnClickPendingIntent(R.id.departure_open, open)
         }
         val notification = Notification.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
@@ -94,11 +97,13 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
             .setCustomBigContentView(expanded)
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setContentIntent(detail)
+            .setContentIntent(open)
             .setAutoCancel(true)
             .setOnlyAlertOnce(onlyIfVisible)
             .addExtras(Bundle().apply { putString(ALARM_TOKEN, alarm.token) })
-            .build()
+            .apply {
+                if (fullScreen) setFullScreenIntent(open, true)
+            }.build()
         notifications.notify(schedule.id, NOTIFICATION_ID, notification)
         if (!onlyIfVisible) {
             if (preferences.remindAgain) remindLater(schedule.id, alarm)

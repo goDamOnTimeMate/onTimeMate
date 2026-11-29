@@ -18,7 +18,6 @@ import android.os.IBinder
 import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
-import com.godam.tm.MainActivity
 import com.godam.tm.R
 import com.godam.tm.TmApplication
 import com.godam.tm.domain.DepartureAlarm
@@ -139,16 +138,12 @@ internal class AlarmRingingService : Service() {
         val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("출발 알람 울리는 중")
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setVisibility(Notification.VISIBILITY_SECRET)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
         if (alarm != null) {
             val open = PendingIntent.getActivity(this, alarm.scheduleId.hashCode() + 1,
-                Intent(this, MainActivity::class.java)
-                    .setData(Uri.Builder().scheme(packageName).authority("alarm-detail")
-                        .appendPath(alarm.scheduleId).appendPath(alarm.day.toString()).build())
-                    .putExtra("scheduleId", alarm.scheduleId).putExtra("day", alarm.day.toString())
-                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PENDING_FLAGS)
+                AlarmActivity.intent(this, alarm.scheduleId, alarm.day, fullScreen = false), PENDING_FLAGS)
             val stop = Intent(this, AlarmRingingService::class.java).setAction(ACTION_SILENCE)
                 .setData(Uri.Builder().scheme(packageName).authority("silence-alarm").appendPath(alarm.token).build())
                 .putExtra(EXTRA_TOKEN, alarm.token)

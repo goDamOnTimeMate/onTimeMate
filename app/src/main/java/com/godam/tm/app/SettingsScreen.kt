@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.godam.tm.BuildConfig
+import com.godam.tm.domain.AlarmDisplayMode
 import com.godam.tm.domain.TravelMode
 
 private val prepareChoices = listOf(0, 10, 15, 20, 30, 45, 60)
@@ -48,6 +49,7 @@ internal fun SettingsScreen(model: AppModel, nav: Navigator) {
                 MenuRow(Icons.Filled.Home, "기본 출발지", prefs.origin.text.ifBlank { "현재 위치" }) { choosing = "origin" }
             }
             Group("알림") {
+                MenuRow(Icons.Filled.Lock, "알람 표시 방식", prefs.alarmDisplayMode.label) { choosing = "alarmDisplay" }
                 MenuRow(Icons.Filled.Notifications, "출발 알림", trailing = {
                     Switch(prefs.alertsEnabled, { on -> model.updatePrefs { it.copy(alertsEnabled = on) } })
                 }) { model.updatePrefs { it.copy(alertsEnabled = !it.alertsEnabled) } }
@@ -90,6 +92,10 @@ internal fun SettingsScreen(model: AppModel, nav: Navigator) {
         "mode" -> ChoiceDialog("기본 이동수단", TravelMode.entries.map { it.label }, prefs.departure.mode.ordinal,
             dismiss = { choosing = null }) { index ->
             model.updatePrefs { it.copy(departure = it.departure.copy(mode = TravelMode.entries[index])) }
+        }
+        "alarmDisplay" -> ChoiceDialog("알람 표시 방식", AlarmDisplayMode.entries.map { it.label }, prefs.alarmDisplayMode.ordinal,
+            dismiss = { choosing = null }) { index ->
+            model.updatePrefs { it.copy(alarmDisplayMode = AlarmDisplayMode.entries[index]) }
         }
         "week" -> ChoiceDialog("캘린더 주 시작", listOf("일요일", "월요일"), if (prefs.weekStartsOnSunday) 0 else 1,
             dismiss = { choosing = null }) { index -> model.updatePrefs { it.copy(weekStartsOnSunday = index == 0) } }

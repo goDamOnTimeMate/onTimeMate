@@ -56,7 +56,7 @@ class AlarmActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        showOverLockScreen()
+        configureLockScreen(intent)
         enableEdgeToEdge()
         target = intent.scheduleDetailLink()
         if (target == null) { finish(); return }
@@ -77,29 +77,34 @@ class AlarmActivity : ComponentActivity() {
         super.onNewIntent(intent)
         val incoming = intent.scheduleDetailLink() ?: return
         setIntent(intent)
+        configureLockScreen(intent)
         if (target != incoming) model.message = null
         target = incoming
     }
 
-    private fun showOverLockScreen() {
+    private fun configureLockScreen(intent: Intent) {
+        val fullScreen = intent.getBooleanExtra(EXTRA_FULL_SCREEN, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(true)
-            setTurnScreenOn(true)
+            setShowWhenLocked(fullScreen)
+            setTurnScreenOn(fullScreen)
         } else {
             @Suppress("DEPRECATION")
-            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+            if (fullScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (fullScreen) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     companion object {
         private const val EXTRA_ID = "scheduleId"
         private const val EXTRA_DAY = "day"
-        fun intent(context: Context, id: String, day: LocalDate): Intent = Intent(context, AlarmActivity::class.java)
+        private const val EXTRA_FULL_SCREEN = "fullScreen"
+        fun intent(context: Context, id: String, day: LocalDate, fullScreen: Boolean = true): Intent = Intent(context, AlarmActivity::class.java)
             .setData(Uri.Builder().scheme(context.packageName).authority("alarm-screen")
-                .appendPath(id).appendPath(day.toString()).build())
-            .putExtra(EXTRA_ID, id).putExtra(EXTRA_DAY, day.toString())
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+                .appendPath(id).appendPath(day.toString()).appendPath(if (fullScreen) "full" else "card").build())
+            .putExtra(EXTRA_ID, id).putExtra(EXTRA_DAY, day.toString()).putExtra(EXTRA_FULL_SCREEN, fullScreen)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or if (fullScreen) Intent.FLAG_ACTIVITY_NO_USER_ACTION else 0)
     }
 }
 

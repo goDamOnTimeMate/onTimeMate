@@ -30,6 +30,7 @@ class SharedPreferenceStore(context: Context, name: String = "settings") : Prefe
                 .putBoolean("alerts", value.alertsEnabled)
                 .putBoolean("remind", value.remindAgain)
                 .putBoolean("continuousRinging", value.continuousRinging)
+                .putString("alarmDisplayMode", value.alarmDisplayMode.name)
                 .putBoolean("sunday", value.weekStartsOnSunday)
                 .putBoolean("permissionsShown", value.permissionsShown)
                 .commit()
@@ -50,6 +51,8 @@ class SharedPreferenceStore(context: Context, name: String = "settings") : Prefe
             alertsEnabled = prefs.getBoolean("alerts", base.alertsEnabled),
             remindAgain = prefs.getBoolean("remind", base.remindAgain),
             continuousRinging = prefs.getBoolean("continuousRinging", base.continuousRinging),
+            alarmDisplayMode = AlarmDisplayMode.entries.find { it.name == prefs.getString("alarmDisplayMode", null) }
+                ?: base.alarmDisplayMode,
             weekStartsOnSunday = prefs.getBoolean("sunday", base.weekStartsOnSunday),
             permissionsShown = prefs.getBoolean("permissionsShown", base.permissionsShown),
         )
