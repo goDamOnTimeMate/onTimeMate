@@ -6,19 +6,19 @@
     android:paddingBottom="4dp">
     <TextView
         android:id="@+id/departure_title"
+        style="@style/TextAppearance.Compat.Notification.Title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="지금 출발할 시간이에요!"
         android:textStyle="bold"
         android:textSize="16sp"
-        android:textColor="#111111"
         android:maxLines="1" />
     <TextView
         android:id="@+id/departure_summary"
+        style="@style/TextAppearance.Compat.Notification"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:textSize="14sp"
-        android:textColor="#111111"
         android:ellipsize="end"
         android:maxLines="1" />
 </LinearLayout>

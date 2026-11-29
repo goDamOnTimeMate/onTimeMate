@@ -6,65 +6,47 @@
     android:paddingBottom="4dp">
     <TextView
         android:id="@+id/departure_title"
+        style="@style/TextAppearance.Compat.Notification.Title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="지금 출발할 시간이에요!"
         android:textStyle="bold"
         android:textSize="16sp"
-        android:textColor="#111111" />
+        android:maxLines="1" />
     <TextView
         android:id="@+id/departure_schedule"
+        style="@style/TextAppearance.Compat.Notification.Title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textStyle="bold"
+        android:textSize="15sp"
+        android:ellipsize="end"
+        android:maxLines="1" />
+    <TextView
+        android:id="@+id/departure_location"
+        style="@style/TextAppearance.Compat.Notification"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textSize="14sp"
+        android:ellipsize="end"
+        android:maxLines="1" />
+    <TextView
+        android:id="@+id/departure_details"
+        style="@style/TextAppearance.Compat.Notification"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:textStyle="bold"
-        android:textSize="15sp"
-        android:textColor="#111111"
+        android:textSize="14sp"
         android:ellipsize="end"
-        android:maxLines="1" />
-    <LinearLayout
+        android:maxLines="2" />
+    <TextView
+        android:id="@+id/departure_preparation"
+        style="@style/TextAppearance.Compat.Notification"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/notification_info_background"
-        android:orientation="vertical"
-        android:padding="10dp">
-        <TextView
-            android:id="@+id/departure_location"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textSize="14sp"
-            android:textColor="#111111"
-            android:ellipsize="end"
-            android:maxLines="1" />
-        <TextView
-            android:id="@+id/departure_details"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textSize="14sp"
-            android:textColor="#111111"
-            android:ellipsize="end"
-            android:maxLines="2" />
-        <TextView
-            android:id="@+id/departure_preparation"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textSize="14sp"
-            android:textColor="#111111"
-            android:ellipsize="end"
-            android:maxLines="1" />
-    </LinearLayout>
-    <TextView
-        android:id="@+id/departure_open"
-        android:layout_width="match_parent"
-        android:layout_height="36dp"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/notification_action_background"
-        android:gravity="center"
-        android:text="잠금 해제 후 확인"
-        android:textColor="#111111"
+        android:layout_marginTop="4dp"
         android:textSize="14sp"
-        android:textStyle="bold" />
+        android:ellipsize="end"
+        android:maxLines="1" />
 </LinearLayout>

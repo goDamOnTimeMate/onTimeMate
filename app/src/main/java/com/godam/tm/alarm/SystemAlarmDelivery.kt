@@ -82,11 +82,10 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
         val expanded = RemoteViews(app.packageName, R.layout.notification_departure_expanded).apply {
             setTextViewText(R.id.departure_title, preferences.notificationTone.title)
             setTextViewText(R.id.departure_schedule, schedule.title)
-            setTextViewText(R.id.departure_location, schedule.location.ifBlank { "목적지 미입력" })
+            setTextViewText(R.id.departure_location, "목적지 · ${schedule.location.ifBlank { "미입력" }}")
             setTextViewText(R.id.departure_details,
                 "권장 출발 시각 $leaveTime · 예상 이동 ${plan.route.mode.label} ${(plan.estimate.seconds + 59) / 60}분")
-            setTextViewText(R.id.departure_preparation, preparation.label)
-            setOnClickPendingIntent(R.id.departure_open, open)
+            setTextViewText(R.id.departure_preparation, "준비물 · ${preparation.label}")
         }
         val notification = Notification.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
@@ -98,6 +97,7 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(open)
+            .addAction(Notification.Action.Builder(null, "잠금 해제 후 확인", open).build())
             .setAutoCancel(true)
             .setOnlyAlertOnce(onlyIfVisible)
             .addExtras(Bundle().apply { putString(ALARM_TOKEN, alarm.token) })
