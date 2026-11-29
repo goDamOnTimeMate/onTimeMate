@@ -6,8 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.godam.tm.demo.*
 import com.godam.tm.domain.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : ViewModel() {
@@ -18,6 +20,7 @@ class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : Vie
     var tasks by mutableStateOf(emptyList<TaskItem>()); private set
     var draft by mutableStateOf(""); private set
     var presets by mutableStateOf(emptyList<DepartureFavorite>()); private set
+    var preferences by mutableStateOf(UserPreferences()); private set
     var notice by mutableStateOf(""); private set
     var busy by mutableStateOf(false); private set
     var updating by mutableStateOf(false); private set
@@ -46,7 +49,11 @@ class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : Vie
         loadError = false
         updating = true
         viewModelScope.launch {
-            try { readSnapshot(); app.alerts.restore() }
+            try {
+                preferences = withContext(Dispatchers.IO) { app.preferences.load() }
+                readSnapshot()
+                app.alerts.restore()
+            }
             catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) { loadError = true }
             finally { loading = false; updating = false }
@@ -73,14 +80,28 @@ class SkeletonModel(val demo: DemoGraph, val app: AppContainer = demo.app) : Vie
     }
     fun toggle(task: TaskItem) = runAction { app.tasks.setCompleted(task.id, !task.completed) }
     fun saveDraft(value: String) = runAction { app.drafts.save(value); notice = "초안을 저장했습니다." }
+
+    fun saveDepartureDefaults(minutes: Int, mode: TravelMode) = runAction {
+        val updated = preferences.copy(departure = preferences.departure.copy(preparationMinutes = minutes, mode = mode))
+        withContext(Dispatchers.IO) { app.preferences.save(updated) }
+        preferences = updated
+        notice = "기본 출발 설정을 저장했습니다."
+    }
+
+    internal fun departureTemplate(row: Schedule?, preset: DepartureFavorite? = null): DeparturePlan {
+        val demoPlan = requireNotNull(DemoData.schedule.departure)
+        if (preset != null) return demoPlan.copy(route = preset.route, preparationMinutes = preset.preparationMinutes)
+        if (row != null) return row.departure ?: demoPlan
+        val defaults = preferences.departure
+        return demoPlan.copy(route = demoPlan.route.copy(mode = defaults.mode), preparationMinutes = defaults.preparationMinutes)
+    }
     fun save(id: String?, title: String, estimate: TravelEstimate?, date: LocalDate, preset: DepartureFavorite?,
              onSaved: () -> Unit) = runAction(onSaved) {
         val previous = id?.let { key -> rows.single { it.id == key } }
         val original = previous?.let(ScheduleDraft::from) ?: ScheduleDraft(date = date, startMinute = 570, endMinute = 660)
         val draft = preset?.let { FavoriteTemplates.apply(original, it) } ?: original
-        val template = draft.departure ?: requireNotNull(DemoData.schedule.departure)
-        val plan = estimate?.let { DeparturePlan(preset?.route ?: template.route,
-            preset?.preparationMinutes ?: template.preparationMinutes, it, !app.network.online() || it.fromCache) }
+        val template = departureTemplate(previous, preset)
+        val plan = estimate?.let { template.copy(estimate = it, refreshOnConnect = !app.network.online() || it.fromCache) }
             ?: draft.departure
         val edited = draft.copy(title = title, departure = plan)
         rows = app.schedules.save(if (id == null) edited.toSchedule() else edited.toSchedule(id), previous == null)

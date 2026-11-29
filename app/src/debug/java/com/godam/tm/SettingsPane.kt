@@ -2,8 +2,10 @@ package com.godam.tm
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.godam.tm.domain.AlarmPhase
 import com.godam.tm.domain.Schedule
+import com.godam.tm.domain.TravelMode
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -11,6 +13,20 @@ import java.time.format.DateTimeFormatter
 internal fun SettingsPane(model: SkeletonModel, permission: () -> Unit, notification: (String, LocalDate) -> Unit, draft: () -> Unit) {
     val state by model.app.alerts.state.collectAsState()
     Text("마이·설정", style = MaterialTheme.typography.titleLarge)
+    val defaults = model.preferences.departure
+    var minutes by rememberSaveable(defaults.preparationMinutes) { mutableStateOf(defaults.preparationMinutes.toString()) }
+    var mode by rememberSaveable(defaults.mode) { mutableStateOf(defaults.mode) }
+    val validMinutes = minutes.toIntOrNull()?.takeIf { it in 0..1_440 }
+    OutlinedTextField(minutes, { minutes = it }, label = { Text("기본 준비시간 (분)") },
+        singleLine = true, enabled = !model.updating, isError = validMinutes == null,
+        supportingText = { if (validMinutes == null) Text("0~1440분을 입력해 주세요.") })
+    Text("기본 이동수단")
+    TravelMode.entries.forEach { choice ->
+        FilterChip(mode == choice, { mode = choice }, { Text(choice.label) }, enabled = !model.updating)
+    }
+    Button({ validMinutes?.let { model.saveDepartureDefaults(it, mode) } },
+        enabled = !model.updating && validMinutes != null &&
+            (validMinutes != defaults.preparationMinutes || mode != defaults.mode)) { Text("기본 출발 설정 저장") }
     Text(if (state.access.allowed) "모의 알림 허용" else "모의 알림 거절")
     state.error?.let { Text(it); TextButton(model::restoreAlerts) { Text("알림 다시 확인") } }
     TextButton(permission) { Text("권한 설정") }

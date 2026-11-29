@@ -9,7 +9,11 @@ enum class DemoScenario {
     NO_RESULT, LOCATION_DENIED, QUOTA, SAVE_ERROR, ALARM_ERROR, PREPARATION_ERROR
 }
 
-class DemoGraph(val clock: Clock = DemoClock(), val scenario: DemoScenario = DemoScenario.NORMAL) {
+class DemoGraph(
+    val clock: Clock = DemoClock(),
+    val scenario: DemoScenario = DemoScenario.NORMAL,
+    preferences: PreferencesStore = MemoryPreferences(),
+) {
     private suspend fun find(id: String) = rows.load().find { it.id == id }
     val preparations = MemoryPreparations(::find)
     val tasks = MemoryTasks { find(it) != null }
@@ -34,7 +38,7 @@ class DemoGraph(val clock: Clock = DemoClock(), val scenario: DemoScenario = Dem
     val delivery = RecordingDelivery()
     private val templates = if (scenario == DemoScenario.EMPTY) emptyList() else
         listOf(requireNotNull(FavoriteTemplates.from(DemoData.schedule, true)).copy(id = "f1"))
-    val app = AppContainer(rows, preparations, tasks, MemoryDraft(), MemoryPreferences(), MemoryFavorites(templates),
+    val app = AppContainer(rows, preparations, tasks, MemoryDraft(), preferences, MemoryFavorites(templates),
         source, source, source, source, cache, MemoryAlarms(), delivery, clock)
     init {
         when (scenario) {

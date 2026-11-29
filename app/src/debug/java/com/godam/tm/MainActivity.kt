@@ -9,6 +9,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.godam.tm.demo.DemoGraph
 import com.godam.tm.demo.DemoScenario
+import com.godam.tm.demo.MemoryPreferences
+import com.godam.tm.data.LocalPreferences
 import androidx.compose.runtime.*
 import com.godam.tm.ui.TmTheme
 import java.time.LocalDate
@@ -20,7 +22,9 @@ class MainActivity : ComponentActivity() {
             initializer {
                 val scenario = DemoScenario.entries.find { it.name == intent.getStringExtra("scenario") }
                     ?: DemoScenario.NORMAL
-                SkeletonModel(DemoGraph(scenario = scenario))
+                val preferences = if (intent.hasExtra("scenario")) MemoryPreferences()
+                    else LocalPreferences(applicationContext)
+                SkeletonModel(DemoGraph(scenario = scenario, preferences = preferences))
             }
         }
     }

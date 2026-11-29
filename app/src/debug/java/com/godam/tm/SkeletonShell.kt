@@ -148,12 +148,18 @@ internal fun SkeletonShell(model: SkeletonModel, link: DetailLink?, consumed: ()
                             TextButton({ dialog = "delete" }) { Text("일정 삭제") }
                         }
                     }
-                    Page.EDIT -> EditorPane(title, { title = it }, { candidateId = presetId ?: model.presets.firstOrNull()?.id; dialog = "preset" }, { calculation(Page.EDIT) }, model.updating) {
-                        val estimate = seconds?.let { TravelEstimate(it, fetched?.let(java.time.Instant::ofEpochMilli), cached) }
-                        model.save(selected, title, estimate, date, preset) { navigate(Page.CALENDAR) }
+                    Page.EDIT -> {
+                        val template = model.departureTemplate(row, preset)
+                        if (selected == null || row?.departure != null || preset != null) {
+                            Text("준비 ${template.preparationMinutes}분 · ${template.route.mode.label}")
+                        }
+                        EditorPane(title, { title = it }, { candidateId = presetId ?: model.presets.firstOrNull()?.id; dialog = "preset" }, { calculation(Page.EDIT) }, model.updating) {
+                            val estimate = seconds?.let { TravelEstimate(it, fetched?.let(java.time.Instant::ofEpochMilli), cached) }
+                            model.save(selected, title, estimate, date, preset) { navigate(Page.CALENDAR) }
+                        }
                     }
-                    Page.CALC -> DeparturePane(model, preset?.route?.takeIf { calcReturn == Page.EDIT }
-                        ?: row?.departure?.route ?: com.godam.tm.demo.DemoData.route, manualMinutes, { manualMinutes = it }) { estimate ->
+                    Page.CALC -> DeparturePane(model, model.departureTemplate(row, preset.takeIf { calcReturn == Page.EDIT }).route,
+                        manualMinutes, { manualMinutes = it }) { estimate ->
                         if (calcReturn == Page.EDIT) {
                             seconds = estimate.seconds; cached = estimate.fromCache; fetched = estimate.fetchedAt?.toEpochMilli()
                             navigate(calcReturn)
