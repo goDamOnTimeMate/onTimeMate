@@ -1,8 +1,6 @@
 package com.godam.tm.app
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,9 +15,16 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -27,10 +32,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.Schedule
 import com.godam.tm.domain.timeLabel
-import com.godam.tm.ui.Coral
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.sp
+import com.godam.tm.R
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.TemporalAdjusters
+import java.time.format.TextStyle
+import java.util.Locale
 
 /** 달력 칸. 앞뒤 빈칸은 null. 주의 시작 요일에 맞춰 7의 배수로 채운다. */
 internal fun monthCells(month: YearMonth, sundayFirst: Boolean): List<LocalDate?> {
@@ -47,7 +58,8 @@ internal fun weekHeader(sundayFirst: Boolean): List<String> =
 private const val PREVIEW = 3
 
 @Composable
-internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate, select: (LocalDate) -> Unit) {
+internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate,
+                            registerWeekly: (LocalDate) -> Unit, select: (LocalDate) -> Unit, load: CalendarLoad = model.calendarLoad) {
     val rows by model.rows.collectAsState()
     val prefs by model.prefs.collectAsState()
     val today = model.today()
@@ -55,24 +67,52 @@ internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate, sel
     val daily = rows.on(day)
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        TabTitle("캘린더") {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            OfflineNotice("저장된 일정만 표시 중")
+            BrandHeader()
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(4.dp).height(20.dp).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small))
+            Text("캘린더", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (day != today) TextButton({ select(today) }) { Text("오늘") }
         }
-        Panel(Modifier.padding(horizontal = 16.dp)) {
-            MonthHeader(YearMonth.from(day), move = { months -> select(day.plusMonths(months)) })
-            Spacer(Modifier.height(8.dp))
-            MonthGrid(rows, YearMonth.from(day), day, today, prefs.weekStartsOnSunday, select)
+        Surface(Modifier.fillMaxWidth().padding(horizontal = 8.dp), shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+            Column(Modifier.padding(horizontal = 2.dp, vertical = 4.dp)) {
+                MonthHeader(YearMonth.from(day), move = { months -> select(day.plusMonths(months)) })
+                MonthGrid(rows, YearMonth.from(day), day, today, prefs.weekStartsOnSunday, registerWeekly, select)
+            }
         }
         Spacer(Modifier.height(20.dp))
-        SectionHeader("${fullDayLabel(day)} · ${daily.size}개", Modifier.padding(horizontal = 20.dp)) {
+        SectionHeader(fullDayLabel(day), Modifier.padding(horizontal = 20.dp)) {
             TextButton({ nav.register(day) }) {
-                Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(2.dp)); Text("추가")
+                Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(2.dp)); Text("일정 등록")
             }
         }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (daily.isEmpty()) EmptyNote("이 날은 일정이 없어요. + 버튼으로 바로 등록할 수 있어요.")
-            (if (showAll) daily else daily.take(PREVIEW)).forEach { occurrence ->
-                ScheduleRow(occurrence.schedule) { nav.open(Page.Detail(occurrence.schedule.id, day)) }
+            when (load) {
+                CalendarLoad.LOADING -> {
+                    var delayed by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) { kotlinx.coroutines.delay(3_000); delayed = true }
+                    StateRows("일정을 불러오는 중")
+                    if (delayed) Text("저장된 일정을 불러오는 중이에요.", style = MaterialTheme.typography.bodySmall)
+                    return@Column
+                }
+                CalendarLoad.FAILED -> {
+                    InlineProblem("저장된 일정을 불러오지 못했어요.", "다시 불러오기", model::load)
+                    return@Column
+                }
+                CalendarLoad.READY -> Unit
+            }
+            if (daily.isEmpty()) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    MateIllustration()
+                    EmptyNote("이 날은 일정이 없어요. + 버튼으로 바로 등록할 수 있어요.")
+                    Button({ nav.register(day) }, Modifier.fillMaxWidth()) { Text("＋ 일정 등록") }
+                }
+            }
+            (if (showAll) daily else daily.take(PREVIEW)).forEachIndexed { index, occurrence ->
+                ScheduleRow(occurrence.schedule, index) { nav.open(Page.Detail(occurrence.schedule.id, day)) }
             }
             if (daily.size > PREVIEW) {
                 OutlinedButton({ showAll = !showAll }, Modifier.fillMaxWidth()) {
@@ -99,19 +139,26 @@ private fun MonthHeader(month: YearMonth, move: (Long) -> Unit) {
 
 @Composable
 private fun MonthGrid(rows: List<Schedule>, month: YearMonth, selected: LocalDate, today: LocalDate, sundayFirst: Boolean,
-                      select: (LocalDate) -> Unit) {
+                      registerWeekly: (LocalDate) -> Unit, select: (LocalDate) -> Unit) {
     val header = weekHeader(sundayFirst)
     Row {
-        header.forEach { label ->
-            Text(label, Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                style = MaterialTheme.typography.labelMedium, color = weekdayColor(label))
+        header.forEachIndexed { index, label ->
+            val weekday = DayOfWeek.of(if (sundayFirst) (index + 6) % 7 + 1 else index + 1)
+            val start = selected.with(TemporalAdjusters.nextOrSame(weekday))
+            val description = "${weekday.getDisplayName(TextStyle.FULL, Locale.KOREAN)} 반복 일정 등록"
+            Box(Modifier.weight(1f).heightIn(min = 48.dp)
+                .clickable(enabled = start.year <= 2100, role = Role.Button) { registerWeekly(start) }
+                .semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = weekdayColor(label))
+            }
         }
     }
     Spacer(Modifier.height(4.dp))
+    val minCellHeight = with(LocalDensity.current) { 34.sp.toDp() + 16.dp }
     monthCells(month, sundayFirst).chunked(7).forEach { week ->
         Row(Modifier.fillMaxWidth()) {
             week.forEach { date ->
-                Box(Modifier.weight(1f).aspectRatio(1.1f).padding(2.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).heightIn(min = minCellHeight).aspectRatio(1.1f), contentAlignment = Alignment.Center) {
                     if (date != null) DayCell(date, rows.count { it.occursOn(date) }, date == selected, date == today) { select(date) }
                 }
             }
@@ -121,28 +168,39 @@ private fun MonthGrid(rows: List<Schedule>, month: YearMonth, selected: LocalDat
 
 @Composable
 private fun weekdayColor(label: String): Color = when (label) {
-    "일" -> Coral
-    "토" -> Color(0xFF4A7BD0)
+    "일" -> MaterialTheme.colorScheme.error
+    "토" -> MaterialTheme.colorScheme.tertiary
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 /**
- * 선택한 날은 주황으로 채운 네모, 오늘은 주황 테두리 네모로 표시한다.
+ * 오늘은 TODAY 표식으로, 선택한 날은 테두리로 구분한다.
  * 일정이 있으면 날짜 아래에 점을 최대 세 개 찍는다.
  */
 @Composable
 private fun DayCell(date: LocalDate, count: Int, selected: Boolean, today: Boolean, select: () -> Unit) {
     val shape = MaterialTheme.shapes.small
+    val colors = MaterialTheme.colorScheme
+    val selectionColor = colorResource(R.color.calendar_selection)
     val textColor = when {
-        selected -> Color.White
-        today -> Coral
-        date.dayOfWeek == DayOfWeek.SUNDAY -> Coral.copy(alpha = 0.85f)
-        else -> MaterialTheme.colorScheme.onSurface
+        today -> colorResource(R.color.on_calendar_today)
+        selected -> colors.onPrimaryContainer
+        date.dayOfWeek == DayOfWeek.SUNDAY -> colors.error
+        date.dayOfWeek == DayOfWeek.SATURDAY -> colors.tertiary
+        else -> colors.onSurface
     }
     Column(
         Modifier.fillMaxSize().clip(shape)
-            .then(if (selected) Modifier.background(Coral) else Modifier)
-            .then(if (today && !selected) Modifier.border(BorderStroke(1.5.dp, Coral), shape).background(Coral.copy(alpha = 0.08f)) else Modifier)
+            .background(when {
+                today -> colorResource(R.color.calendar_today)
+                selected -> colors.primaryContainer
+                else -> Color.Transparent
+            })
+            .then(if (selected) Modifier.drawBehind {
+                val line = 2.dp.toPx()
+                drawRoundRect(selectionColor, Offset(line / 2, line / 2), Size(size.width - line, size.height - line),
+                    CornerRadius(7.dp.toPx()), style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * line, line))))
+            } else Modifier)
             .clickable(onClick = select)
             .semantics {
                 this.selected = selected
@@ -151,25 +209,33 @@ private fun DayCell(date: LocalDate, count: Int, selected: Boolean, today: Boole
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Text(date.dayOfMonth.toString(), color = textColor, fontWeight = if (today || selected) FontWeight.Bold else FontWeight.Normal)
+        if (today) Text(if (LocalDensity.current.fontScale > 1.5f) "오늘" else "TODAY", style = MaterialTheme.typography.labelSmall, color = textColor, maxLines = 1)
         Row(Modifier.height(8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
             repeat(count.coerceAtMost(3)) {
-                Box(Modifier.size(4.dp).background(if (selected) Color.White else Coral, CircleShape))
+                Box(Modifier.size(4.dp).background(if (today) textColor else colors.primary, CircleShape))
             }
         }
     }
 }
 
 @Composable
-internal fun ScheduleRow(schedule: Schedule, open: () -> Unit) {
+internal fun ScheduleRow(schedule: Schedule, index: Int, open: () -> Unit) {
     Surface(Modifier.fillMaxWidth().clickable(onClick = open), shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 1.dp) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(4.dp).height(36.dp).background(Coral, MaterialTheme.shapes.small))
+            val accent = when (index % 3) {
+                0 -> MaterialTheme.colorScheme.tertiary
+                1 -> MaterialTheme.colorScheme.primary
+                else -> colorResource(R.color.on_offline_surface)
+            }
+            Box(Modifier.width(4.dp).height(36.dp).background(accent, MaterialTheme.shapes.small))
+            Spacer(Modifier.width(12.dp))
+            Text("${timeLabel(schedule.startMinute)}–${timeLabel(schedule.endMinute)}",
+                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(schedule.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val parts = listOfNotNull(
-                    "${timeLabel(schedule.startMinute)} 도착",
                     schedule.location.takeIf { it.isNotBlank() },
                     "매주".takeIf { schedule.repeatMask != 0 },
                 )

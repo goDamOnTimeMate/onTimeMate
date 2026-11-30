@@ -44,8 +44,8 @@ internal fun SectionHeader(title: String, modifier: Modifier = Modifier, action:
 
 /** 흰 배경의 둥근 카드. 화면 대부분이 이 카드 위에 내용을 얹는다. */
 @Composable
-internal fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLowest,
+internal fun Panel(modifier: Modifier = Modifier, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerLowest, content: @Composable ColumnScope.() -> Unit) {
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = color,
         tonalElevation = 0.dp, shadowElevation = 1.dp) {
         Column(Modifier.padding(16.dp), content = content)
     }

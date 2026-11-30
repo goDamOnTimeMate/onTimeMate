@@ -1,0 +1,11 @@
+<resources>
+    <color name="offline_surface">#392C4C</color>
+    <color name="on_offline_surface">#EDDFFF</color>
+    <color name="calendar_today">#F3A66C</color>
+    <color name="on_calendar_today">#39200C</color>
+    <color name="calendar_selection">#F3C86E</color>
+    <style name="Theme.OnTimeMate" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#92D6AB</item>
+        <item name="android:windowBackground">#111813</item>
+    </style>
+</resources>

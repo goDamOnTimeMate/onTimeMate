@@ -12,7 +12,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 
-class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAME) : SQLiteOpenHelper(context, name, null, 5) {
+class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAME) : SQLiteOpenHelper(context, name, null, 6) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -33,10 +33,11 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
         createAlarmTable(db)
         createPreparationTables(db)
         createTaskTables(db)
+        createOccurrenceExclusions(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(oldVersion in 1..4 && newVersion == 5) { "Missing database migration: $oldVersion to $newVersion" }
+        check(oldVersion in 1..5 && newVersion == 6) { "Missing database migration: $oldVersion to $newVersion" }
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE schedules ADD COLUMN departure TEXT")
             createDepartureTables(db)
@@ -46,7 +47,24 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
             createAlarmTable(db)
         }
         if (oldVersion < 4) createPreparationTables(db)
-        createTaskTables(db)
+        if (oldVersion < 5) createTaskTables(db)
+        createOccurrenceExclusions(db)
+    }
+
+    private fun createOccurrenceExclusions(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE schedule_exclusions (
+            schedule_id TEXT NOT NULL REFERENCES schedules(id) ON DELETE CASCADE,
+            day INTEGER NOT NULL, PRIMARY KEY (schedule_id, day))""")
+    }
+
+    fun excludeOccurrence(id: String, day: LocalDate) {
+        val schedule = checkNotNull(find(id))
+        if (schedule.repeatMask != 0 && day in schedule.excludedDays) return
+        check(schedule.repeatMask != 0 && schedule.occursOn(day)) { "Not a recurring occurrence" }
+        writableDatabase.insertOrThrow("schedule_exclusions", null, ContentValues().apply {
+            put("schedule_id", id)
+            put("day", day.toEpochDay())
+        })
     }
 
     private fun createTaskTables(db: SQLiteDatabase) {
@@ -163,12 +181,17 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
         writableDatabase.delete("departure_alarms", "schedule_id = ? AND day = ?", arrayOf(id, day.toEpochDay().toString()))
     }
 
-    fun loadAll(): List<Schedule> = readableDatabase.query("schedules", null, null, null, null, null, "date, start_minute, id").use { cursor ->
+    private val scheduleQuery = """SELECT schedules.*, (SELECT group_concat(day)
+        FROM schedule_exclusions WHERE schedule_id = schedules.id) AS excluded_days FROM schedules"""
+
+    fun loadAll(): List<Schedule> = readableDatabase.rawQuery(
+        "$scheduleQuery ORDER BY date, start_minute, id", null,
+    ).use { cursor ->
         buildList { while (cursor.moveToNext()) add(cursor.readSchedule()) }
     }
 
-    fun find(id: String): Schedule? = readableDatabase.query(
-        "schedules", null, "id = ?", arrayOf(id), null, null, null,
+    fun find(id: String): Schedule? = readableDatabase.rawQuery(
+        "$scheduleQuery WHERE id = ?", arrayOf(id),
     ).use { cursor ->
         if (cursor.moveToFirst()) cursor.readSchedule() else null
     }
@@ -183,6 +206,8 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
         repeatMask = getInt(getColumnIndexOrThrow("repeat_mask")),
         departure = getString(getColumnIndexOrThrow("departure"))?.let { JSONObject(it).readPlan() },
         alertEnabled = getInt(getColumnIndexOrThrow("alert_enabled")) != 0,
+        excludedDays = getString(getColumnIndexOrThrow("excluded_days"))
+            ?.split(',')?.mapTo(mutableSetOf()) { LocalDate.ofEpochDay(it.toLong()) }.orEmpty(),
     )
 
     fun save(schedule: Schedule, isNew: Boolean) {

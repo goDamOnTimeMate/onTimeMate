@@ -13,7 +13,7 @@ import com.godam.tm.domain.Schedule
 
 /** 등록된 일정의 제목, 이동 수단, 도착 시간, 준비 시간 등을 고친다. */
 @Composable
-internal fun EditScreen(model: AppModel, id: String, close: () -> Unit, saved: (Schedule) -> Unit) {
+internal fun EditScreen(model: AppModel, id: String, onDirty: (Boolean) -> Unit, close: () -> Unit, saved: (Schedule) -> Unit) {
     val rows by model.rows.collectAsState()
     val prefs by model.prefs.collectAsState()
     val schedule = rows.find { it.id == id }
@@ -34,6 +34,7 @@ internal fun EditScreen(model: AppModel, id: String, close: () -> Unit, saved: (
     var form by rememberSaveable(id, stateSaver = scheduleFormSaver(schedule)) { mutableStateOf(initial) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     val changed = form != initial
+    SideEffect { onDirty(changed) }
     val saveError = model.scheduleSaveError(id)
     fun discard() { model.clearScheduleSaveError(id); close() }
     fun leave() {
@@ -50,11 +51,15 @@ internal fun EditScreen(model: AppModel, id: String, close: () -> Unit, saved: (
                 Text("매주 반복되는 일정이라 모든 날짜에 함께 적용돼요.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            saveError?.let {
+                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.errorContainer) {
+                    Text(it, Modifier.fillMaxWidth().padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer)
+                }
+            }
             ScheduleFormFields(form, model.places, enabled = !model.busy, edit = {
                 form = it
                 model.clearScheduleSaveError(id)
             }, showItems = true)
-            saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(8.dp))
         }
         Button({

@@ -10,37 +10,33 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-/** 기획서의 강조색. 캘린더의 오늘 표시와 주요 버튼에 쓴다. */
-val Coral = Color(0xFFFB6544)
-val CoralSoft = Color(0xFFFFE9E3)
-
 private val Light = lightColorScheme(
-    primary = Coral, onPrimary = Color.White,
-    primaryContainer = CoralSoft, onPrimaryContainer = Color(0xFF7A2410),
-    secondary = Color(0xFF5B6470), onSecondary = Color.White,
-    // 선택된 칩·세그먼트 버튼 배경. 회색이면 선택 여부가 잘 안 보여서 연한 주황을 쓴다.
-    secondaryContainer = CoralSoft, onSecondaryContainer = Color(0xFF7A2410),
-    tertiary = Color(0xFF2F7D5B), tertiaryContainer = Color(0xFFDDF3E8),
-    background = Color(0xFFF8F7F5), surface = Color(0xFFF8F7F5),
-    surfaceVariant = Color(0xFFF0EEEB), onSurface = Color(0xFF1D1B1A),
-    onSurfaceVariant = Color(0xFF6B6763), outline = Color(0xFFB9B4AF),
-    outlineVariant = Color(0xFFE6E2DE), surfaceTint = Color.Transparent,
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFCFBFA),
-    surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFF3F1EF),
-    surfaceContainerHighest = Color(0xFFECE9E6),
+    primary = Color(0xFF008638), onPrimary = Color.White,
+    primaryContainer = Color(0xFFE6F8F0), onPrimaryContainer = Color(0xFF006125),
+    tertiary = Color(0xFF275DCE), secondary = Color(0xFF456452), secondaryContainer = Color(0xFFE6F8F0),
+    onSecondary = Color.White, onSecondaryContainer = Color(0xFF16492F),
+    onTertiary = Color.White, tertiaryContainer = Color(0xFFE2EBFF), onTertiaryContainer = Color(0xFF0D3778),
+    background = Color(0xFFF7F8FC), surface = Color(0xFFF7F8FC),
+    surfaceVariant = Color(0xFFE9EEE8), onSurface = Color(0xFF151916), onBackground = Color(0xFF151916),
+    onSurfaceVariant = Color(0xFF4C5D50), outline = Color(0xFF6E7E72),
+    outlineVariant = Color(0xFFC2CFC2), surfaceTint = Color(0xFF008638),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF3F7F1),
+    surfaceContainer = Color(0xFFFFFFFF), surfaceContainerHigh = Color(0xFFE6EDE3),
+    surfaceContainerHighest = Color(0xFFDFE7DC),
 )
 private val Dark = darkColorScheme(
-    primary = Color(0xFFFF8A6E), onPrimary = Color(0xFF4A1405),
-    primaryContainer = Color(0xFF5C2213), onPrimaryContainer = Color(0xFFFFDBD1),
-    secondary = Color(0xFFBFC6D0), secondaryContainer = Color(0xFF5C2213), onSecondaryContainer = Color(0xFFFFDBD1),
-    tertiary = Color(0xFF8FD3B1), tertiaryContainer = Color(0xFF1F4A37),
-    background = Color(0xFF151312), surface = Color(0xFF151312),
-    surfaceVariant = Color(0xFF2A2624), onSurface = Color(0xFFEDE7E4),
-    onSurfaceVariant = Color(0xFFBDB5B0), outline = Color(0xFF6F6763),
-    outlineVariant = Color(0xFF3A3431), surfaceTint = Color.Transparent,
-    surfaceContainerLowest = Color(0xFF0F0D0C), surfaceContainerLow = Color(0xFF1B1917),
-    surfaceContainer = Color(0xFF211E1C), surfaceContainerHigh = Color(0xFF2B2725),
-    surfaceContainerHighest = Color(0xFF36312E),
+    primary = Color(0xFF92D6AB), onPrimary = Color(0xFF00391F),
+    primaryContainer = Color(0xFF1B5134), onPrimaryContainer = Color(0xFFC5F4D4),
+    tertiary = Color(0xFFAFC8FF), secondary = Color(0xFFB0CDB7), secondaryContainer = Color(0xFF304B38),
+    onSecondary = Color(0xFF173622), onSecondaryContainer = Color(0xFFCDEDD3),
+    onTertiary = Color(0xFF092F6A), tertiaryContainer = Color(0xFF224980), onTertiaryContainer = Color(0xFFDCE8FF),
+    background = Color(0xFF111813), surface = Color(0xFF111813),
+    surfaceVariant = Color(0xFF28332B), onSurface = Color(0xFFE0E9DF), onBackground = Color(0xFFE0E9DF),
+    onSurfaceVariant = Color(0xFFBBCBBC), outline = Color(0xFF85978A),
+    outlineVariant = Color(0xFF445248), surfaceTint = Color(0xFF92D6AB),
+    surfaceContainerLowest = Color(0xFF0C120E), surfaceContainerLow = Color(0xFF18221B),
+    surfaceContainer = Color(0xFF1D2921), surfaceContainerHigh = Color(0xFF26342B),
+    surfaceContainerHighest = Color(0xFF304036),
 )
 
 private val AppShapes = Shapes(

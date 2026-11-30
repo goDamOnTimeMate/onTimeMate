@@ -35,7 +35,7 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
-        PageBar("일정 상세", nav.back) {
+        PageBar(if (page.fromNotification) "출발 확인" else "일정 상세", nav.back) {
             if (schedule != null) {
                 IconButton({ nav.open(Page.Edit(id, day)) }) { Icon(Icons.Filled.Edit, contentDescription = "수정") }
                 IconButton({ confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = "삭제") }
@@ -43,13 +43,16 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
         }
         if (schedule == null) {
             Column(Modifier.padding(20.dp)) {
-                EmptyNote(if (model.loaded) "삭제되었거나 이 날에는 없는 일정이에요." else "불러오는 중이에요…")
+                if (model.loaded) EmptyNote("삭제되었거나 이 날에는 없는 일정이에요.")
+                else if (model.busy) StateRows("일정을 불러오는 중")
+                else InlineProblem("일정을 불러오지 못했어요.", "다시 불러오기", model::load)
                 TextButton(nav.back) { Text("돌아가기") }
             }
             return
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            OfflineNotice("저장된 일정 표시 중")
             Column {
                 Text(schedule.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
@@ -70,11 +73,19 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
     }
 
     if (confirmDelete && schedule != null) {
+        val recurring = schedule.repeatMask != 0
         AlertDialog(onDismissRequest = { confirmDelete = false },
-            title = { Text(if (schedule.repeatMask != 0) "반복 일정을 모두 삭제할까요?" else "일정을 삭제할까요?") },
-            text = { Text(if (schedule.repeatMask != 0) "매주 반복되는 모든 날짜에서 사라져요." else "삭제하면 되돌릴 수 없어요.") },
-            confirmButton = { TextButton({ confirmDelete = false; model.deleteSchedule(id) { nav.close(page) } }) {
-                Text("삭제", color = MaterialTheme.colorScheme.error)
+            title = { Text(if (recurring) "어떤 일정을 삭제할까요?" else "일정을 삭제할까요?") },
+            text = {
+                if (recurring) {
+                    TextButton({
+                        confirmDelete = false
+                        model.excludeOccurrence(id, day) { nav.close(page) }
+                    }, enabled = !model.busy) { Text("이 날짜만 제외") }
+                } else Text("삭제하면 되돌릴 수 없어요.")
+            },
+            confirmButton = { TextButton({ confirmDelete = false; model.deleteSchedule(id) { nav.close(page) } }, enabled = !model.busy) {
+                Text(if (recurring) "반복 일정 전체 삭제" else "삭제", color = MaterialTheme.colorScheme.error)
             } },
             dismissButton = { TextButton({ confirmDelete = false }) { Text("취소") } })
     }
@@ -84,7 +95,7 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
 @Composable
 private fun DepartureTimeline(occurrence: Occurrence, zone: ZoneId, edit: () -> Unit) {
     val plan = occurrence.schedule.departure
-    Panel {
+    Panel(color = MaterialTheme.colorScheme.primaryContainer) {
         SectionHeader("출발 계획")
         Spacer(Modifier.height(8.dp))
         if (plan == null) {
@@ -135,18 +146,18 @@ private fun AlarmStatus(model: AppModel, schedule: Schedule, day: LocalDate, nav
         entry != null -> "${hhmm.format(entry.trigger.atZone(zone))}에 준비 알림이 울려요." to MaterialTheme.colorScheme.primary
         else -> "이 날짜의 알림은 아직 예약 전이에요. 앞 회차가 끝나면 예약돼요." to MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(shape = MaterialTheme.shapes.medium, color = if (tint == MaterialTheme.colorScheme.error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Notifications, null, tint = tint)
             Spacer(Modifier.width(10.dp))
             Text(text, Modifier.weight(1f), color = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurface else tint)
-            if (schedule.departure != null && !alerts.access.allowed) TextButton({ nav.open(Page.Permissions) }) { Text("켜기") }
+            if (schedule.departure != null && !alerts.access.allowed) TextButton({ nav.open(Page.Permissions) }) { Text("알림 설정 열기") }
         }
     }
     if (entry?.phase == AlarmPhase.DELIVERED || (entry?.phase == AlarmPhase.WAITING && entry.snoozed)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ model.snooze(schedule.id, day) }, Modifier.weight(1f)) { Text("5분 후 알림") }
-            Button({ model.complete(schedule.id, day) }, Modifier.weight(1f)) { Text("지금 출발했어요") }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button({ model.complete(schedule.id, day) }, Modifier.fillMaxWidth()) { Text("지금 출발했어요") }
+            OutlinedButton({ model.snooze(schedule.id, day) }, Modifier.fillMaxWidth()) { Text("5분 후 알림") }
         }
     }
 }
