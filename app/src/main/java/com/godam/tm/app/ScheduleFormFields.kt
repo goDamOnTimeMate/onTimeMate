@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -34,7 +35,7 @@ internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, enabled
     OutlinedTextField(form.title, { edit(form.copy(title = it)) }, Modifier.fillMaxWidth(), enabled = enabled,
         label = { Text("일정 이름") }, placeholder = { Text("예) 모바일 프로그래밍") }, singleLine = true)
 
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         ScheduleDateButton(form.date, "${form.date.monthValue}월 ${form.date.dayOfMonth}일 (${weekdayLabel(form.date)})", enabled) {
             edit(form.copy(date = it))
         }
@@ -68,12 +69,13 @@ internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, enabled
     }
 
     Label("이동 수단")
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         TravelMode.entries.forEach { mode ->
             FilterChip(form.mode == mode, { edit(form.copy(mode = mode)) }, { Text(mode.label) }, enabled = enabled)
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+        maxItemsInEachRow = if (LocalDensity.current.fontScale >= 1.5f) 1 else 2) {
         val number = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next)
         OutlinedTextField(form.travelMinutes, { edit(form.copy(travelMinutes = it.filter(Char::isDigit).take(3))) },
             Modifier.weight(1f), enabled = enabled, label = { Text("이동 시간(분)") }, singleLine = true, keyboardOptions = number)

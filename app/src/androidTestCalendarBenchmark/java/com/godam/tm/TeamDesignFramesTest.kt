@@ -74,8 +74,10 @@ class TeamDesignFramesTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 ui.onNodeWithContentDescription("일정 추가").performClick()
                 val field = hasSetTextAction() and hasText("일정 이름")
+                ui.waitUntil(10_000) { ui.onAllNodes(field and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
                 ui.onNode(field).performTextReplacement(title)
-                androidx.test.espresso.Espresso.pressBack()
+                ui.onNode(field).assertTextContains(title)
+                ui.onNodeWithContentDescription("일정 등록 닫기").performClick()
                 seen("버리기")
                 ui.onNodeWithText("계속 쓰기").assertIsDisplayed().performClick()
                 ui.onNode(field).assertTextContains(title)

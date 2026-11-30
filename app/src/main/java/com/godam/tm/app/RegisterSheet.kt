@@ -3,10 +3,14 @@ package com.godam.tm.app
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
@@ -30,7 +34,7 @@ internal fun RegisterSheet(model: AppModel, day: LocalDate, weekly: Boolean, onD
     val saveError = model.scheduleSaveError(id)
     fun discard() { model.clearScheduleSaveError(id); close() }
     // 처음에는 절반만 올려서 뒤의 캘린더가 보이게 하고, 끌어올리면 전체 입력 칸이 나온다.
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = false, confirmValueChange = { target ->
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = LocalDensity.current.fontScale >= 1.5f, confirmValueChange = { target ->
         if (target != SheetValue.Hidden) true
         else if (model.busy) false
         else if (dirty) { confirmDiscard = true; false }
@@ -51,8 +55,13 @@ internal fun RegisterSheet(model: AppModel, day: LocalDate, weekly: Boolean, onD
     }, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().verticalScroll(scroll).imePadding().navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (weekly) "반복 일정 등록" else "일정 등록",
-                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ if (dirty) confirmDiscard = true else discard() }, enabled = !model.busy) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "일정 등록 닫기")
+                }
+                Text(if (weekly) "반복 일정 등록" else "일정 등록",
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
             saveError?.let {
                 Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.errorContainer) {
                     Text(it, Modifier.fillMaxWidth().padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer)
