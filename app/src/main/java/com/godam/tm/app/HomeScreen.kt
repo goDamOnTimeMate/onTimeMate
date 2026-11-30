@@ -160,14 +160,13 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
         } else Text("이동 시간을 입력하면 권장 출발 시각을 볼 수 있어요.", style = MaterialTheme.typography.bodySmall)
         if (lookup is DepartureLookupUi.Loading && lookup.scheduleId == schedule.id) {
             StateRows("준비도 계산 중", count = 1)
-        } else if (model.preparationError) {
-            InlineProblem("준비물 상태 확인 필요", "준비물 다시 읽기", model::retryPreparations)
         } else {
             Box {
                 Surface(onClick = { checklistOpen = true }, shape = MaterialTheme.shapes.small, color = colors.surfaceContainerLowest) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("준비물 체크", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                        Text(summary.percent?.let { "${summary.total}개 중 ${summary.completed}개 · 준비도 ${it}%" } ?: summary.label,
+                        Text(if (model.preparationError) "준비물 상태 확인 필요"
+                            else summary.percent?.let { "${summary.total}개 중 ${summary.completed}개 · 준비도 ${it}%" } ?: summary.label,
                             style = MaterialTheme.typography.labelMedium)
                         Icon(Icons.Filled.KeyboardArrowDown, null)
                     }
@@ -178,8 +177,11 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
                         summary.percent?.let { Text("준비도 $it%", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.labelMedium) }
                         IconButton({ checklistOpen = false }) { Icon(Icons.Filled.Close, contentDescription = "준비물 팝업 닫기") }
                     }
-                    if (items.isEmpty()) Text(summary.label, Modifier.padding(16.dp))
-                    items.forEach { item ->
+                    if (model.preparationError) DropdownMenuItem(
+                        text = { Text("준비물 다시 읽기") },
+                        onClick = { checklistOpen = false; model.retryPreparations() },
+                    ) else if (items.isEmpty()) Text(summary.label, Modifier.padding(16.dp))
+                    if (!model.preparationError) items.forEach { item ->
                         DropdownMenuItem(text = { Text(item.name) }, leadingIcon = {
                             Checkbox(model.preparations.isChecked(item.id, next.day), null)
                         }, onClick = { model.togglePreparation(item, next.day) })

@@ -70,7 +70,8 @@ app/src/debug/  팀 역할별 모의 데이터 화면 (마이 → 개발용 모�
 | 열린 PR | 변경 내용 | 검증 상태 |
 |---|---|---|
 | [B · TMAP 이동시간 #10](https://github.com/goDamOnTimeMate/onTimeMate/pull/10) | 이동시간 조회, 실패 시 최근값 선택, 연결 복구 후 다음 일정 재조회와 알림 갱신 | PR CI 통과. 통합 빌드 실기기 재확인과 메인 등록·수정 화면의 프리셋 연결은 남아 있습니다. |
-| [D · 할 일·준비물 #11](https://github.com/goDamOnTimeMate/onTimeMate/pull/11) | 날짜별 할 일 필터, 준비물 조회 실패 시 출발 정보 표시 유지와 다시 읽기 | PR CI 통과. 계측 테스트의 기기 실행은 남아 있습니다. |
+
+[D · 할 일·준비물 #11](https://github.com/goDamOnTimeMate/onTimeMate/pull/11)에서 날짜별 할 일 필터와 준비물 조회 복구를 통합했습니다. 홈에서는 준비물 조회에 실패해도 출발 시각을 확인하고 준비물 팝업에서 다시 읽을 수 있습니다.
 
 캐릭터 선택·변경 기능은 [마스코트 브랜치](https://github.com/goDamOnTimeMate/onTimeMate/tree/feat/mascot-profile)에 있습니다. 최신 상태는 [열린 PR](https://github.com/goDamOnTimeMate/onTimeMate/pulls?q=is%3Apr+is%3Aopen)과 [GitHub Actions](https://github.com/goDamOnTimeMate/onTimeMate/actions)에서 확인할 수 있습니다.
 

@@ -62,10 +62,12 @@ class PreparationFailureHomeTest {
         ui.onNodeWithText("08:40").assertExists()
         ui.onNodeWithText("이동 시작 09:00", substring = true).assertExists()
         ui.onNodeWithText("준비물 상태 확인 필요", substring = true).assertExists()
+        ui.onNodeWithText("준비물 체크", useUnmergedTree = true).performClick()
         failRead.set(false)
         ui.onNodeWithText("준비물 다시 읽기", useUnmergedTree = true).performClick()
         ui.waitUntil(5000) { !model.preparationError }
         ui.onNodeWithText("08:40").assertExists()
+        ui.onNodeWithText("이동 시작 09:00", substring = true).assertExists()
         ui.onNodeWithText("준비물 체크").assertExists()
         database.close()
         context.deleteDatabase(name)
