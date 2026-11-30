@@ -105,9 +105,9 @@ internal class AppModel(
         done()
     }
 
-    fun editTask(id: String, name: String, day: LocalDate, done: () -> Unit) = launch("할 일을 수정하지 못했어요.") {
+    fun editTask(id: String, name: String, day: LocalDate, scheduleId: String?, done: () -> Unit) = launch("할 일을 수정하지 못했어요.") {
         val current = tasks.first { it.id == id }
-        tasks = services.tasks.save(current.copy(name = name.trim(), day = day), false)
+        tasks = services.tasks.save(current.copy(name = name.trim(), day = day, scheduleId = scheduleId), false)
         done()
     }
 

@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
@@ -19,11 +21,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.Schedule
 import com.godam.tm.domain.TaskItem
 import com.godam.tm.domain.checklistNameError
 import com.godam.tm.domain.matchesCompletionFilter
+import com.godam.tm.domain.timeLabel
 import com.godam.tm.ui.ScheduleDateButton
 import java.time.LocalDate
 
@@ -80,8 +84,8 @@ internal fun TodoScreen(model: AppModel, day: LocalDate, selectDay: (LocalDate) 
                 preparationItems(model, rows, day, filter)
             } else {
                 item {
-                    AddTask(if (filterByDate) day else today, !model.busy) { name, date, added ->
-                        model.addTask(name, date) {
+                    AddTask(if (filterByDate) day else today, rows, !model.busy) { name, date, scheduleId, added ->
+                        model.addTask(name, date, scheduleId) {
                             if (filterByDate) selectDay(date)
                             added()
                         }
@@ -110,8 +114,8 @@ internal fun TodoScreen(model: AppModel, day: LocalDate, selectDay: (LocalDate) 
     }
     val task = model.tasks.firstOrNull { it.id == editing }
     if (task != null) key(task.id) {
-        EditTask(task, today, !model.busy, { editing = null }) { name, date ->
-            model.editTask(task.id, name, date) {
+        EditTask(task, today, rows, !model.busy, { editing = null }) { name, date, scheduleId ->
+            model.editTask(task.id, name, date, scheduleId) {
                 if (filterByDate) selectDay(date)
                 editing = null
             }
@@ -171,14 +175,21 @@ private fun LazyListScope.taskItems(tasks: List<TaskItem>, rows: List<Schedule>,
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddTask(today: LocalDate, enabled: Boolean, add: (String, LocalDate, () -> Unit) -> Unit) {
+private fun AddTask(today: LocalDate, schedules: List<Schedule>, enabled: Boolean,
+                    add: (String, LocalDate, String?, () -> Unit) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var day by rememberSaveable(today.toEpochDay()) { mutableLongStateOf(today.toEpochDay()) }
+    var linkedId by rememberSaveable { mutableStateOf<String?>(null) }
     val date = LocalDate.ofEpochDay(day)
     val error = name.takeIf { it.isNotEmpty() }?.let { checklistNameError(it, "할 일") }
+    val canSubmit = enabled && name.isNotBlank() && error == null &&
+        (linkedId == null || schedules.any { it.id == linkedId })
     fun submit() {
-        if (!enabled || name.isBlank() || error != null) return
-        add(name, date) { name = "" }
+        if (!canSubmit) return
+        add(name, date, linkedId) {
+            name = ""
+            linkedId = null
+        }
     }
     Panel {
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
@@ -187,32 +198,68 @@ private fun AddTask(today: LocalDate, enabled: Boolean, add: (String, LocalDate,
         Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
             ScheduleDateButton(date, "기한 · ${dayLabel(date, today)}", enabled) { day = it.toEpochDay() }
-            Button(::submit, enabled = enabled && name.isNotBlank() && error == null) { Text("추가") }
+            Button(::submit, enabled = canSubmit) { Text("추가") }
         }
+        TaskScheduleButton(schedules, date, linkedId, enabled) { linkedId = it }
     }
 }
 
 @Composable
-private fun EditTask(task: TaskItem, today: LocalDate, enabled: Boolean, close: () -> Unit, save: (String, LocalDate) -> Unit) {
+private fun EditTask(task: TaskItem, today: LocalDate, schedules: List<Schedule>, enabled: Boolean,
+                     close: () -> Unit, save: (String, LocalDate, String?) -> Unit) {
     var name by rememberSaveable { mutableStateOf(task.name) }
     var day by rememberSaveable { mutableLongStateOf(task.day.toEpochDay()) }
+    var linkedId by rememberSaveable(task.scheduleId) { mutableStateOf(task.scheduleId) }
     val date = LocalDate.ofEpochDay(day)
     val error = checklistNameError(name, "할 일")
+    val changed = name.trim() != task.name || date != task.day || linkedId != task.scheduleId
+    val canSave = enabled && error == null && changed && (linkedId == null || schedules.any { it.id == linkedId })
     AlertDialog(
         onDismissRequest = { if (enabled) close() },
         title = { Text("할 일 수정") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
                     label = { Text("할 일 이름") }, isError = error != null, supportingText = error?.let { { Text(it) } })
                 ScheduleDateButton(date, "기한 · ${dayLabel(date, today)}", enabled) { day = it.toEpochDay() }
+                TaskScheduleButton(schedules, date, linkedId, enabled) { linkedId = it }
             }
         },
         confirmButton = {
-            TextButton({ save(name, date) }, enabled = enabled && error == null && (name.trim() != task.name || date != task.day)) {
+            TextButton({ save(name, date, linkedId) }, enabled = canSave) {
                 Text("저장")
             }
         },
         dismissButton = { TextButton(close, enabled = enabled) { Text("취소") } },
     )
+}
+
+@Composable
+private fun TaskScheduleButton(schedules: List<Schedule>, day: LocalDate, linkedId: String?, enabled: Boolean,
+                               select: (String?) -> Unit) {
+    val options = schedules.on(day)
+    if (linkedId == null && options.isEmpty()) return
+    val linked = schedules.find { it.id == linkedId }
+    val label = when {
+        linked != null -> "연결 일정 · ${linked.title}"
+        linkedId != null -> "연결 일정을 다시 선택해 주세요"
+        else -> "일정 연결 (선택)"
+    }
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton({ open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
+        }
+        DropdownMenu(open, { open = false }) {
+            DropdownMenuItem(text = { Text("연결하지 않음") }, onClick = { select(null); open = false })
+            for (occurrence in options) {
+                val schedule = occurrence.schedule
+                DropdownMenuItem(
+                    text = { Text("${timeLabel(schedule.startMinute)} · ${schedule.title}") },
+                    onClick = { select(schedule.id); open = false },
+                )
+            }
+        }
+    }
 }
