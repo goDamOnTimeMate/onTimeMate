@@ -169,7 +169,7 @@ internal fun AppShell(
                             },
                             select = { calendarDay = it.toEpochDay() },
                         )
-                        Tab.TODO -> TodoScreen(model)
+                        Tab.TODO -> TodoScreen(model, LocalDate.ofEpochDay(calendarDay)) { calendarDay = it.toEpochDay() }
                         Tab.MY -> MyScreen(model, nav)
                     }
                     is Page.Detail -> DetailScreen(model, nav, page)

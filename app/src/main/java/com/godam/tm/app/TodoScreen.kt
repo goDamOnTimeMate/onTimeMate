@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
@@ -22,10 +23,11 @@ import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.Schedule
 import com.godam.tm.domain.TaskItem
 import com.godam.tm.domain.checklistNameError
+import com.godam.tm.domain.matchesCompletionFilter
 import com.godam.tm.ui.ScheduleDateButton
 import java.time.LocalDate
 
-/** 할 일을 기한 기준으로 묶는다. 완료한 것은 맨 아래에 접어 둔다. */
+/** 모든 날짜를 볼 때 할 일을 기한 기준으로 묶는다. */
 internal data class TaskGroups(val overdue: List<TaskItem>, val today: List<TaskItem>, val later: List<TaskItem>, val done: List<TaskItem>)
 
 internal fun List<TaskItem>.grouped(today: LocalDate): TaskGroups {
@@ -38,80 +40,179 @@ internal fun List<TaskItem>.grouped(today: LocalDate): TaskGroups {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun TodoScreen(model: AppModel) {
+internal fun TodoScreen(model: AppModel, day: LocalDate, selectDay: (LocalDate) -> Unit) {
     val rows by model.rows.collectAsState()
     val today = model.today()
-    val groups = model.tasks.grouped(today)
+    var showPreparations by rememberSaveable { mutableStateOf(false) }
+    var filterByDate by rememberSaveable { mutableStateOf(false) }
     var showDone by rememberSaveable { mutableStateOf(false) }
+    var filter by rememberSaveable { mutableIntStateOf(0) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val tasks = model.tasks.filter { (!filterByDate || it.day == day) && matchesCompletionFilter(it.completed, filter) }
 
     Column(Modifier.fillMaxSize()) {
-    // 제목은 다른 탭과 같은 여백을 쓰도록 목록 밖에 둔다.
-    TabTitle("할 일") { Text("남은 ${groups.overdue.size + groups.today.size + groups.later.size}개",
-        color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { AddTask(today, !model.busy) { name, day -> model.addTask(name, day) } }
-        if (model.tasks.isEmpty()) item { EmptyNote("과제나 챙길 일을 적어 두면 홈에서도 함께 보여 드려요.") }
-        section("기한 지난 할 일", groups.overdue, rows, today, model)
-        section("오늘", groups.today, rows, today, model)
-        section("다가오는 할 일", groups.later, rows, today, model)
-        if (groups.done.isNotEmpty()) {
+        TabTitle("준비물 · 할 일")
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             item {
-                Row(Modifier.fillMaxWidth().clickable { showDone = !showDone }.padding(top = 12.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("완료 ${groups.done.size}개", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Icon(if (showDone) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(showPreparations, { showPreparations = true }, label = { Text("준비물") })
+                    FilterChip(!showPreparations, { showPreparations = false }, label = { Text("할 일") })
+                    val label = if (showPreparations || filterByDate) dayLabel(day, today) else "날짜 선택"
+                    ScheduleDateButton(day, label) {
+                        selectDay(it)
+                        if (!showPreparations) filterByDate = true
+                    }
+                    if (!showPreparations && filterByDate) TextButton({ filterByDate = false }) { Text("모든 날짜") }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("전체", "미완료", "완료").forEachIndexed { index, label ->
+                        FilterChip(filter == index, { filter = index }, label = { Text(label) })
+                    }
                 }
             }
-            if (showDone) taskItems(groups.done, rows, today, model)
+            if (showPreparations) {
+                preparationItems(model, rows, day, filter)
+            } else {
+                item {
+                    AddTask(if (filterByDate) day else today, !model.busy) { name, date, added ->
+                        model.addTask(name, date) {
+                            if (filterByDate) selectDay(date)
+                            added()
+                        }
+                    }
+                }
+                if (tasks.isEmpty()) item { EmptyNote("표시할 할 일이 없어요.") }
+                val edit: (TaskItem) -> Unit = { editing = it.id }
+                if (filterByDate) {
+                    taskItems(tasks, rows, today, model, edit)
+                } else {
+                    val groups = tasks.grouped(today)
+                    section("기한 지난 할 일", groups.overdue, rows, today, model, edit)
+                    section("오늘", groups.today, rows, today, model, edit)
+                    section("다가오는 할 일", groups.later, rows, today, model, edit)
+                    if (groups.done.isNotEmpty() && filter == 0) item {
+                        Row(Modifier.fillMaxWidth().clickable { showDone = !showDone }.padding(top = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("완료 ${groups.done.size}개", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Icon(if (showDone) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
+                        }
+                    }
+                    if (showDone || filter == 2) taskItems(groups.done, rows, today, model, edit)
+                }
+            }
         }
     }
+    val task = model.tasks.firstOrNull { it.id == editing }
+    if (task != null) key(task.id) {
+        EditTask(task, today, !model.busy, { editing = null }) { name, date ->
+            model.editTask(task.id, name, date) {
+                if (filterByDate) selectDay(date)
+                editing = null
+            }
+        }
     }
 }
 
-private fun LazyListScope.section(title: String, tasks: List<TaskItem>, rows: List<Schedule>, today: LocalDate, model: AppModel) {
+private fun LazyListScope.preparationItems(model: AppModel, rows: List<Schedule>, day: LocalDate, filter: Int) {
+    if (model.preparationError) {
+        item { InlineProblem("준비물 상태 확인 필요", "준비물 다시 읽기", model::retryPreparations) }
+        return
+    }
+    val occurrences = rows.on(day)
+    if (occurrences.isEmpty()) item { EmptyNote("이 날짜에 일정이 없어요.") }
+    items(occurrences, key = { "prep-${it.schedule.id}" }) { occurrence ->
+        val schedule = occurrence.schedule
+        val items = model.preparations.forSchedule(schedule.id)
+            .filter { matchesCompletionFilter(model.preparations.isChecked(it.id, day), filter) }
+        Panel {
+            Text(schedule.title, fontWeight = FontWeight.Bold)
+            if (items.isEmpty()) EmptyNote("표시할 준비물이 없어요.")
+            items.forEach { preparation ->
+                val checked = model.preparations.isChecked(preparation.id, day)
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { model.togglePreparation(preparation, day) },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked, { model.togglePreparation(preparation, day) })
+                    Text(preparation.name)
+                }
+            }
+        }
+    }
+}
+
+private fun LazyListScope.section(title: String, tasks: List<TaskItem>, rows: List<Schedule>, today: LocalDate,
+                                 model: AppModel, edit: (TaskItem) -> Unit) {
     if (tasks.isEmpty()) return
     item(key = "header-$title") {
         Text(title, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
             color = if (title.startsWith("기한")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
     }
-    taskItems(tasks, rows, today, model)
+    taskItems(tasks, rows, today, model, edit)
 }
 
-private fun LazyListScope.taskItems(tasks: List<TaskItem>, rows: List<Schedule>, today: LocalDate, model: AppModel) {
+private fun LazyListScope.taskItems(tasks: List<TaskItem>, rows: List<Schedule>, today: LocalDate,
+                                   model: AppModel, edit: (TaskItem) -> Unit) {
     items(tasks, key = { it.id }) { task ->
         TaskLine(task, today, rows.find { it.id == task.scheduleId }, toggle = { model.toggleTask(task) }) {
-            IconButton({ model.deleteTask(task) }) {
+            IconButton({ edit(task) }, enabled = !model.busy) {
+                Icon(Icons.Filled.Edit, contentDescription = "${task.name} 수정")
+            }
+            IconButton({ model.deleteTask(task) }, enabled = !model.busy) {
                 Icon(Icons.Filled.Close, contentDescription = "${task.name} 삭제", tint = MaterialTheme.colorScheme.outline)
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddTask(today: LocalDate, enabled: Boolean, add: (String, LocalDate) -> Unit) {
+private fun AddTask(today: LocalDate, enabled: Boolean, add: (String, LocalDate, () -> Unit) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
-    var day by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
+    var day by rememberSaveable(today.toEpochDay()) { mutableLongStateOf(today.toEpochDay()) }
     val date = LocalDate.ofEpochDay(day)
     val error = name.takeIf { it.isNotEmpty() }?.let { checklistNameError(it, "할 일") }
     fun submit() {
-        if (name.isBlank() || error != null) return
-        add(name, date)
-        name = ""
+        if (!enabled || name.isBlank() || error != null) return
+        add(name, date) { name = "" }
     }
     Panel {
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
-            placeholder = { Text("예) 자료구조 과제 제출") }, isError = error != null,
-            supportingText = error?.let { { Text(it) } },
+            label = { Text("할 일 이름") }, isError = error != null, supportingText = error?.let { { Text(it) } },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { submit() }))
         Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("기한", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(8.dp))
-            ScheduleDateButton(date, dayLabel(date, today), enabled) { day = it.toEpochDay() }
-            Spacer(Modifier.weight(1f))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
+            ScheduleDateButton(date, "기한 · ${dayLabel(date, today)}", enabled) { day = it.toEpochDay() }
             Button(::submit, enabled = enabled && name.isNotBlank() && error == null) { Text("추가") }
         }
     }
+}
+
+@Composable
+private fun EditTask(task: TaskItem, today: LocalDate, enabled: Boolean, close: () -> Unit, save: (String, LocalDate) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(task.name) }
+    var day by rememberSaveable { mutableLongStateOf(task.day.toEpochDay()) }
+    val date = LocalDate.ofEpochDay(day)
+    val error = checklistNameError(name, "할 일")
+    AlertDialog(
+        onDismissRequest = { if (enabled) close() },
+        title = { Text("할 일 수정") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
+                    label = { Text("할 일 이름") }, isError = error != null, supportingText = error?.let { { Text(it) } })
+                ScheduleDateButton(date, "기한 · ${dayLabel(date, today)}", enabled) { day = it.toEpochDay() }
+            }
+        },
+        confirmButton = {
+            TextButton({ save(name, date) }, enabled = enabled && error == null && (name.trim() != task.name || date != task.day)) {
+                Text("저장")
+            }
+        },
+        dismissButton = { TextButton(close, enabled = enabled) { Text("취소") } },
+    )
 }

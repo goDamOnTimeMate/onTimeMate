@@ -160,6 +160,8 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
         } else Text("이동 시간을 입력하면 권장 출발 시각을 볼 수 있어요.", style = MaterialTheme.typography.bodySmall)
         if (lookup is DepartureLookupUi.Loading && lookup.scheduleId == schedule.id) {
             StateRows("준비도 계산 중", count = 1)
+        } else if (model.preparationError) {
+            InlineProblem("준비물 상태 확인 필요", "준비물 다시 읽기", model::retryPreparations)
         } else {
             Box {
                 Surface(onClick = { checklistOpen = true }, shape = MaterialTheme.shapes.small, color = colors.surfaceContainerLowest) {
