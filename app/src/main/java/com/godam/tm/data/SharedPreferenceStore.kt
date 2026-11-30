@@ -29,6 +29,7 @@ class SharedPreferenceStore(context: Context, name: String = "settings") : Prefe
                 .putString("origin", value.origin.takeIf { it.text.isNotBlank() }?.toJson()?.toString())
                 .putBoolean("alerts", value.alertsEnabled)
                 .putBoolean("remind", value.remindAgain)
+                .putBoolean("continuousRinging", value.continuousRinging)
                 .putBoolean("sunday", value.weekStartsOnSunday)
                 .putBoolean("permissionsShown", value.permissionsShown)
                 .commit()
@@ -48,6 +49,7 @@ class SharedPreferenceStore(context: Context, name: String = "settings") : Prefe
             origin = prefs.getString("origin", null)?.let { runCatching { JSONObject(it).readPlace() }.getOrNull() } ?: base.origin,
             alertsEnabled = prefs.getBoolean("alerts", base.alertsEnabled),
             remindAgain = prefs.getBoolean("remind", base.remindAgain),
+            continuousRinging = prefs.getBoolean("continuousRinging", base.continuousRinging),
             weekStartsOnSunday = prefs.getBoolean("sunday", base.weekStartsOnSunday),
             permissionsShown = prefs.getBoolean("permissionsShown", base.permissionsShown),
         )

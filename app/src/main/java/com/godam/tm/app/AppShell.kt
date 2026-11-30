@@ -33,7 +33,7 @@ internal class Navigator(
 )
 
 @Composable
-internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Unit) {
+internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Unit, permissionTools: @Composable () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var stack by rememberSaveable(stateSaver = PageStackSaver) { mutableStateOf(emptyList<Page>()) }
     var calendarDay by rememberSaveable { mutableLongStateOf(model.today().toEpochDay()) }
@@ -173,7 +173,7 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
                     }
                     Page.Settings -> SettingsScreen(model, nav)
                     Page.Suggestion -> SuggestionScreen(model, { markDirty(page.encode(), it) }) { request("back") }
-                    Page.Permissions -> PermissionScreen(model, nav)
+                    Page.Permissions -> PermissionScreen(model, nav, permissionTools)
                 }
             }
         }

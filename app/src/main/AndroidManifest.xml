@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
 
     <application android:name=".TmApplication" android:label="onTimeMate" android:icon="@mipmap/ic_launcher" android:allowBackup="false"
         android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
@@ -19,6 +21,8 @@
         <activity android:name=".alarm.AlarmActivity" android:exported="false"
             android:showWhenLocked="true" android:turnScreenOn="true" tools:targetApi="27"
             android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTask"/>
+        <service android:name=".alarm.AlarmRingingService" android:exported="false"
+            android:foregroundServiceType="mediaPlayback"/>
 
         <receiver android:name=".alarm.AlarmReceiver" android:exported="false"/>
         <receiver android:name=".alarm.RestoreReceiver" android:exported="false">
