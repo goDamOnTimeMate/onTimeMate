@@ -15,13 +15,18 @@ import java.util.UUID
 /** + 버튼이나 캘린더의 "추가"로 여는 등록 시트. 캘린더를 보면서 바로 등록한다. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RegisterSheet(model: AppModel, day: LocalDate, close: () -> Unit) {
+internal fun RegisterSheet(model: AppModel, day: LocalDate, weekly: Boolean, onDirty: (Boolean) -> Unit, close: () -> Unit) {
     val prefs by model.prefs.collectAsState()
-    val initial = remember(day) { ScheduleForm.blank(day, prefs) }
-    val id = rememberSaveable(day) { UUID.randomUUID().toString() }
-    var form by rememberSaveable(day, stateSaver = scheduleFormSaver()) { mutableStateOf(initial) }
+    val initial = remember(day, weekly) {
+        ScheduleForm.blank(day, prefs).let {
+            if (weekly) it.copy(weekly = true, days = 1 shl (day.dayOfWeek.value - 1)) else it
+        }
+    }
+    val id = rememberSaveable(day, weekly) { UUID.randomUUID().toString() }
+    var form by rememberSaveable(day, weekly, stateSaver = scheduleFormSaver()) { mutableStateOf(initial) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val dirty by rememberUpdatedState(form != initial)
+    SideEffect { onDirty(dirty) }
     val saveError = model.scheduleSaveError(id)
     fun discard() { model.clearScheduleSaveError(id); close() }
     // 처음에는 절반만 올려서 뒤의 캘린더가 보이게 하고, 끌어올리면 전체 입력 칸이 나온다.
@@ -39,7 +44,8 @@ internal fun RegisterSheet(model: AppModel, day: LocalDate, close: () -> Unit) {
     }, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("일정 등록", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(if (weekly) "반복 일정 등록" else "일정 등록",
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             ScheduleFormFields(form, model.places, enabled = !model.busy, edit = {
                 form = it
                 model.clearScheduleSaveError(id)
