@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Close
@@ -17,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.godam.tm.domain.*
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -162,8 +160,6 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
         } else Text("이동 시간을 입력하면 권장 출발 시각을 볼 수 있어요.", style = MaterialTheme.typography.bodySmall)
         if (lookup is DepartureLookupUi.Loading && lookup.scheduleId == schedule.id) {
             StateRows("준비도 계산 중", count = 1)
-        } else if (model.preparationError) {
-            InlineProblem("준비물을 불러오지 못했어요.", "다시 불러오기", model::retryPreparations)
         } else {
             Box {
                 Surface(onClick = { checklistOpen = true }, shape = MaterialTheme.shapes.small, color = colors.surfaceContainerLowest) {

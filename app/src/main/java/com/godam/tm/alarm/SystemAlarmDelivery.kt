@@ -45,6 +45,7 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
     override fun cancel(scheduleId: String) = cancelBroadcast(scheduleId, AlarmReceiver.FIRE)
 
     override fun dismiss(scheduleId: String) {
+        AlarmRingingService.stopSchedule(scheduleId)
         cancelBroadcast(scheduleId, AlarmReceiver.NUDGE)
         notifications.cancel(scheduleId, NOTIFICATION_ID)
     }
@@ -61,6 +62,7 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
 
     override fun show(schedule: Schedule, alarm: DepartureAlarm, preparation: PreparationSummary, onlyIfVisible: Boolean) {
         if (onlyIfVisible && activeNotification(schedule.id, alarm.token) == null) return
+        val preferences = settings.now()
         val zone = ZoneId.systemDefault()
         val arrive = DateTimeFormatter.ofPattern("HH:mm").format(arrivalAt(alarm.day, schedule.startMinute, zone).atZone(zone))
         val open = PendingIntent.getActivity(app, schedule.id.hashCode(), AlarmActivity.intent(app, schedule.id, alarm.day),
@@ -79,7 +81,7 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
         }
         val notification = Notification.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(settings.now().notificationTone.title)
+            .setContentTitle(preferences.notificationTone.title)
             .setContentText(body.lineSequence().first())
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setCategory(Notification.CATEGORY_ALARM)
@@ -93,7 +95,10 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
             .addAction(Notification.Action.Builder(null, "지금 출발했어요", done).build())
             .build()
         notifications.notify(schedule.id, NOTIFICATION_ID, notification)
-        if (!onlyIfVisible && settings.now().remindAgain) remindLater(schedule.id, alarm)
+        if (!onlyIfVisible) {
+            if (preferences.remindAgain) remindLater(schedule.id, alarm)
+            if (preferences.continuousRinging) AlarmRingingService.ring(app, schedule, alarm)
+        }
     }
 
     /** 알림을 눌러 보지 않았다면 5분 뒤 같은 알림을 소리와 함께 다시 띄운다. */

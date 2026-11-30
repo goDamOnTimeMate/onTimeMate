@@ -21,6 +21,7 @@ data class UserPreferences(
     val remindAgain: Boolean = true,
     val weekStartsOnSunday: Boolean = true,
     val permissionsShown: Boolean = false,
+    val continuousRinging: Boolean = false,
 )
 
 interface PreferencesStore {

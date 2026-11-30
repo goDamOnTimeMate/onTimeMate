@@ -30,7 +30,6 @@ internal class AppModel(
     val alerts get() = services.alerts.state
 
     var preparations by mutableStateOf(PreparationData()); private set
-    var preparationError by mutableStateOf(false); private set
     var tasks by mutableStateOf(emptyList<TaskItem>()); private set
     var draft by mutableStateOf(""); private set
     var calendarLoad by mutableStateOf(CalendarLoad.LOADING); private set
@@ -59,7 +58,7 @@ internal class AppModel(
             calendarLoad = CalendarLoad.FAILED
             throw failure
         }
-        loadPreparations()
+        preparations = services.preparations.load()
         tasks = services.tasks.load()
         draft = services.drafts.load()
         services.alerts.restore()
@@ -83,7 +82,7 @@ internal class AppModel(
 
     fun deleteSchedule(id: String, done: () -> Unit = {}) = launch("일정을 삭제하지 못했어요.") {
         services.schedules.delete(id)
-        loadPreparations()
+        preparations = services.preparations.load()
         tasks = services.tasks.load()
         message = "일정을 삭제했어요."
         done()
@@ -149,7 +148,7 @@ internal class AppModel(
      */
     fun refresh() = launch("최신 상태를 불러오지 못했어요.") {
         if (!loaded) return@launch
-        loadPreparations()
+        preparations = services.preparations.load()
         tasks = services.tasks.load()
         services.alerts.restore()
     }
@@ -167,19 +166,6 @@ internal class AppModel(
             catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) { onFailure(failure) }
             finally { running--; busy = running > 0 }
-        }
-    }
-
-    fun retryPreparations() = launch("준비물을 불러오지 못했어요.") { loadPreparations() }
-
-    private suspend fun loadPreparations() {
-        try {
-            preparations = services.preparations.load()
-            preparationError = false
-        } catch (cancel: CancellationException) {
-            throw cancel
-        } catch (_: Exception) {
-            preparationError = true
         }
     }
 

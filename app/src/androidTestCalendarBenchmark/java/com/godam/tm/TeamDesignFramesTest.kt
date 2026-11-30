@@ -1,5 +1,6 @@
 package com.godam.tm
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.activity.compose.setContent
@@ -16,9 +17,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import com.godam.tm.app.CalendarLoad
 import com.godam.tm.app.CalendarScreen
-import com.godam.tm.app.ConfirmationScreen
 import com.godam.tm.app.Navigator
-import com.godam.tm.app.PageBar
 import com.godam.tm.app.DepartureLookupUi
 import com.godam.tm.app.AppModel
 import com.godam.tm.app.AppShell
@@ -101,7 +100,8 @@ class TeamDesignFramesTest {
         try {
             runBlocking { app.localSchedules.saveWithPreparations(alarm, true, listOf("학생증", "노트북")) }
             ActivityScenario.launch<AlarmActivity>(AlarmActivity.intent(app, alarm.id, alarm.date)).use {
-                seen("잠금 해제 후 확인")
+                seen("지금 출발했어요")
+                ui.onNodeWithText("5분 후 알림").assertExists()
                 capture("locked-alarm")
             }
         } finally { runBlocking { app.localSchedules.schedules.delete(alarm.id) } }
@@ -123,11 +123,12 @@ class TeamDesignFramesTest {
             runBlocking { app.preferences.save(prefs.copy(permissionsShown = true)) }
             ActivityScenario.launch(MainActivity::class.java).use { activity ->
                 val lookup = mutableStateOf<DepartureLookupUi>(DepartureLookupUi.Saved)
-                val link = mutableStateOf<DetailLink?>(null)
                 lateinit var model: AppModel
                 activity.onActivity { screen ->
                     model = AppModel(services, app.preferences, GeocoderPlaceSearch(app), clock)
-                    screen.setContent { TmTheme { AppShell(model, link.value, lookup.value) { link.value = null } } }
+                    screen.setContent {
+                        TmTheme { AppShell(model, null, consumeLink = {}, permissionTools = {}, lookup = lookup.value) }
+                    }
                 }
                 seen("다음 일정이 없어요")
                 capture("home-empty")
@@ -155,17 +156,6 @@ class TeamDesignFramesTest {
                 seen("2개 중 1개 · 준비도 50%")
                 capture("home-checklist")
                 ui.onNodeWithContentDescription("준비물 팝업 닫기").performClick()
-                db.writableDatabase.execSQL("ALTER TABLE preparation_items RENAME TO frame_items")
-                activity.onActivity { model.refresh() }
-                seen("준비물을 불러오지 못했어요.")
-                ui.onNodeWithText("08:20").assertExists()
-                capture("home-items-error")
-                activity.onActivity { link.value = DetailLink(lecture.id, day) }
-                seen("준비물을 불러오지 못했어요. 출발 시각과 알림은 유지돼요.")
-                capture("departure-items-error")
-                ui.onNodeWithContentDescription("뒤로").performClick()
-                db.writableDatabase.execSQL("ALTER TABLE frame_items RENAME TO preparation_items")
-                ui.onNodeWithText("다시 불러오기").performClick()
                 seen("2개 중 1개 · 준비도 50%")
                 ui.onNodeWithText("캘린더").performClick()
                 seen("아르바이트")
@@ -199,29 +189,22 @@ class TeamDesignFramesTest {
                 } }
                 ui.onNodeWithContentDescription("일정을 불러오는 중").assertExists()
                 capture("calendar-loading")
-                val pending = mutableStateOf(true)
-                activity.onActivity { screen -> screen.setContent {
-                    TmTheme { Scaffold { padding -> Column(Modifier.padding(padding)) {
-                        PageBar("출발 확인", {})
-                        ConfirmationScreen(model, lecture, day, nav, loading = pending.value)
-                    } } }
-                } }
-                ui.onNodeWithText("지금 출발했어요").assertIsNotEnabled()
-                capture("departure-loading")
-                runBlocking { services.saveWithPreparations(lecture, false, emptyList()) }
-                activity.onActivity { pending.value = false; model.refresh() }
-                seen("챙길 물건이 없어요.")
-                capture("departure-empty")
             }
             val alarm = lecture.copy(date = LocalDate.now(app.clock).plusDays(1), alertEnabled = true)
             try {
                 runBlocking { app.localSchedules.saveWithPreparations(alarm, true, listOf("학생증", "노트북")) }
                 ActivityScenario.launch<AlarmActivity>(AlarmActivity.intent(app, alarm.id, alarm.date)).use {
                     seen(alarm.title)
+                    ui.onNodeWithText("지금 출발했어요").assertExists()
+                    ui.onNodeWithText("5분 후 알림").assertExists()
                     capture("alarm")
-                    ui.onNodeWithText("출발 확인").performClick()
+                }
+                val notificationLink = Intent(app, MainActivity::class.java)
+                    .putExtra("scheduleId", alarm.id)
+                    .putExtra("day", alarm.date.toString())
+                ActivityScenario.launch<MainActivity>(notificationLink).use {
                     seen("출발 확인")
-                    seen("알림 설정 열기")
+                    seen(alarm.title)
                     capture("departure")
                 }
             } finally { runBlocking { app.localSchedules.schedules.delete(alarm.id) } }
