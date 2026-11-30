@@ -1,9 +1,15 @@
 package com.godam.tm.domain
 
-/** 기기에 저장하는 초안만 다룬다. 받는 곳이 정해지면 전송을 붙인다. */
+/** 개발용 화면과 기존 저장 경로에서 쓰는 초안 저장 계약. */
 interface SuggestionDraftStore {
     suspend fun load(): String
     suspend fun save(content: String): String
+}
+
+internal data class SavedSuggestion(val content: String = "", val requestId: String? = null)
+
+internal fun interface SuggestionSender {
+    suspend fun submit(requestId: String, content: String)
 }
 
 fun suggestionError(content: String): String? =

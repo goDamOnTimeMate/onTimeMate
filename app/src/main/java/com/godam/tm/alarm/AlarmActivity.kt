@@ -27,6 +27,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.godam.tm.TmApplication
 import com.godam.tm.DetailLink
 import com.godam.tm.app.AppModel
+import com.godam.tm.app.InlineProblem
 import com.godam.tm.app.MateIllustration
 import com.godam.tm.app.Occurrence
 import com.godam.tm.app.OfflineNotice
@@ -58,7 +59,7 @@ class AlarmActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        showOverLockScreen()
+        configureLockScreen(intent)
         enableEdgeToEdge()
         target = intent.scheduleDetailLink()
         if (target == null) { finish(); return }
@@ -79,29 +80,34 @@ class AlarmActivity : ComponentActivity() {
         super.onNewIntent(intent)
         val incoming = intent.scheduleDetailLink() ?: return
         setIntent(intent)
+        configureLockScreen(intent)
         if (target != incoming) model.message = null
         target = incoming
     }
 
-    private fun showOverLockScreen() {
+    private fun configureLockScreen(intent: Intent) {
+        val fullScreen = intent.getBooleanExtra(EXTRA_FULL_SCREEN, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(true)
-            setTurnScreenOn(true)
+            setShowWhenLocked(fullScreen)
+            setTurnScreenOn(fullScreen)
         } else {
             @Suppress("DEPRECATION")
-            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+            if (fullScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (fullScreen) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     companion object {
         private const val EXTRA_ID = "scheduleId"
         private const val EXTRA_DAY = "day"
-        fun intent(context: Context, id: String, day: LocalDate): Intent = Intent(context, AlarmActivity::class.java)
+        private const val EXTRA_FULL_SCREEN = "fullScreen"
+        fun intent(context: Context, id: String, day: LocalDate, fullScreen: Boolean = true): Intent = Intent(context, AlarmActivity::class.java)
             .setData(Uri.Builder().scheme(context.packageName).authority("alarm-screen")
-                .appendPath(id).appendPath(day.toString()).build())
-            .putExtra(EXTRA_ID, id).putExtra(EXTRA_DAY, day.toString())
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+                .appendPath(id).appendPath(day.toString()).appendPath(if (fullScreen) "full" else "card").build())
+            .putExtra(EXTRA_ID, id).putExtra(EXTRA_DAY, day.toString()).putExtra(EXTRA_FULL_SCREEN, fullScreen)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or if (fullScreen) Intent.FLAG_ACTIVITY_NO_USER_ACTION else 0)
     }
 }
 
@@ -142,7 +148,7 @@ private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, close: () -
                     Column(Modifier.fillMaxWidth().padding(10.dp)) {
                         Text("${timeLabel(schedule.startMinute)}까지 ${schedule.location.ifBlank { "도착" }}")
                         occurrence.leaveAt(zone)?.let { Text("${clock.format(it.atZone(zone))} 출발") }
-                        val summary = model.preparations.summary(id, day).label
+                        val summary = if (model.preparationError) "준비물 상태 확인 필요" else model.preparations.summary(id, day).label
                         val travel = schedule.departure?.let { "예상 이동 ${minutesLabel((it.estimate.seconds + 59) / 60)} · " }.orEmpty()
                         Text(travel + summary, style = MaterialTheme.typography.bodySmall)
                     }
@@ -153,10 +159,14 @@ private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, close: () -
             Button({ model.complete(id, day, close) }, Modifier.fillMaxWidth(), enabled = !model.busy) { Text("지금 출발했어요") }
             OutlinedButton({ model.snooze(id, day, close) }, Modifier.fillMaxWidth(), enabled = !model.busy) { Text("5분 후 알림") }
             ringing?.takeIf { it.scheduleId == id && it.day == day }?.let { playing ->
-                TextButton(onClick = { AlarmRingingService.silence(playing.token) }) { Text("알람 소리 끄기") }
+                TextButton(onClick = { AlarmRingingService.silence(playing.token) }) { Text("알람 멈추기") }
             }
             model.message?.let { Text(it, color = colors.error) }
-            Checklist(model, id, day, Modifier)
+            if (model.preparationError) {
+                InlineProblem("준비물 상태 확인 필요", "준비물 다시 읽기", model::retryPreparations)
+            } else {
+                Checklist(model, id, day, Modifier)
+            }
         }
     }
 }

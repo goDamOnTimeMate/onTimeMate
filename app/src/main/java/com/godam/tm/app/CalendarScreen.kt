@@ -64,6 +64,8 @@ internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate,
     val prefs by model.prefs.collectAsState()
     val today = model.today()
     var showAll by rememberSaveable(day.toString()) { mutableStateOf(false) }
+    var choosingMonth by rememberSaveable { mutableStateOf(false) }
+    val month = YearMonth.from(day)
     val daily = rows.on(day)
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -79,8 +81,8 @@ internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate,
         Surface(Modifier.fillMaxWidth().padding(horizontal = 8.dp), shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLowest) {
             Column(Modifier.padding(horizontal = 2.dp, vertical = 4.dp)) {
-                MonthHeader(YearMonth.from(day), move = { months -> select(day.plusMonths(months)) })
-                MonthGrid(rows, YearMonth.from(day), day, today, prefs.weekStartsOnSunday, registerWeekly, select)
+                MonthHeader(month, move = { months -> select(day.plusMonths(months)) }, choose = { choosingMonth = true })
+                MonthGrid(rows, month, day, today, prefs.weekStartsOnSunday, registerWeekly, select)
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -121,16 +123,22 @@ internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate,
             }
         }
     }
+    if (choosingMonth) CalendarMonthPicker(month, dismiss = { choosingMonth = false }) { chosen ->
+        select(chosen.atDay(day.dayOfMonth.coerceAtMost(chosen.lengthOfMonth())))
+        choosingMonth = false
+    }
 }
 
 @Composable
-private fun MonthHeader(month: YearMonth, move: (Long) -> Unit) {
+private fun MonthHeader(month: YearMonth, move: (Long) -> Unit, choose: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton({ move(-1) }, enabled = month > YearMonth.of(1900, 1)) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "이전 달")
         }
-        Text("${month.year}년 ${month.monthValue}월", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        TextButton(choose, Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "연도·월 선택" }) {
+            Text("${month.year}년 ${month.monthValue}월", style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
         IconButton({ move(1) }, enabled = month < YearMonth.of(2100, 12)) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "다음 달")
         }

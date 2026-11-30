@@ -28,6 +28,15 @@ internal fun EditScreen(model: AppModel, id: String, onDirty: (Boolean) -> Unit,
         }
         return
     }
+    var initialized by rememberSaveable(id) { mutableStateOf(false) }
+    if (!initialized && model.preparationError) {
+        Column {
+            PageBar("일정 수정", close)
+            InlineProblem("준비물을 불러와야 수정할 수 있어요.", "준비물 다시 읽기", model::retryPreparations)
+        }
+        return
+    }
+    SideEffect { initialized = true }
     val initial = remember(id) {
         ScheduleForm.from(schedule, model.preparations.forSchedule(id).map { it.name }, prefs)
     }
