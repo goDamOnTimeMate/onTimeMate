@@ -51,6 +51,9 @@ class TeamDesignFramesTest {
 
     private fun capture(name: String) {
         ui.waitForIdle()
+        // Compose semantics can settle one frame before the compositor presents the activity or popup.
+        instrumentation.waitForIdleSync()
+        android.os.SystemClock.sleep(500)
         val mode = app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         val folder = if (InstrumentationRegistry.getArguments().getString("offline") == "true") "offline"
             else if (mode == Configuration.UI_MODE_NIGHT_YES) "dark" else "light"
@@ -58,6 +61,35 @@ class TeamDesignFramesTest {
         val bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
         try { File(dir, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) } }
         finally { bitmap.recycle() }
+    }
+
+    @Test fun largeTextRegistration() {
+        val config = app.resources.configuration
+        org.junit.Assume.assumeTrue(config.screenWidthDp in 350..360 && config.fontScale >= 2f)
+        val prefs = app.preferences.now()
+        val title = "큰 글자 확인 " + UUID.randomUUID().toString().take(6)
+        val store = app.localSchedules.schedules
+        try {
+            runBlocking { app.preferences.save(prefs.copy(permissionsShown = true)) }
+            ActivityScenario.launch(MainActivity::class.java).use {
+                ui.onNodeWithContentDescription("일정 추가").performClick()
+                val field = hasSetTextAction() and hasText("일정 이름")
+                ui.onNode(field).performTextReplacement(title)
+                androidx.test.espresso.Espresso.pressBack()
+                seen("버리기")
+                ui.onNodeWithText("계속 쓰기").assertIsDisplayed().performClick()
+                ui.onNode(field).assertTextContains(title)
+                ui.onNodeWithText("등록하기").performScrollTo().assertIsDisplayed()
+                capture("large-register")
+                ui.onNodeWithText("등록하기").performSemanticsAction(SemanticsActions.OnClick)
+                ui.waitUntil(8_000) { app.localSchedules.scheduleRows.value.any { it.title == title } }
+            }
+        } finally {
+            runBlocking {
+                store.load().filter { it.title == title }.forEach { store.delete(it.id) }
+                app.preferences.save(prefs)
+            }
+        }
     }
 
     @Test fun captureLockedAlarm() {
@@ -120,7 +152,7 @@ class TeamDesignFramesTest {
                 ui.onNodeWithText("노트북").performClick()
                 seen("2개 중 1개 · 준비도 50%")
                 capture("home-checklist")
-                androidx.test.espresso.Espresso.pressBack()
+                ui.onNodeWithContentDescription("준비물 팝업 닫기").performClick()
                 db.writableDatabase.execSQL("ALTER TABLE preparation_items RENAME TO frame_items")
                 activity.onActivity { model.refresh() }
                 seen("준비물을 불러오지 못했어요.")

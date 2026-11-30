@@ -8,7 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -178,6 +178,7 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
                     Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("준비물 확인", fontWeight = FontWeight.Bold)
                         summary.percent?.let { Text("준비도 $it%", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.labelMedium) }
+                        IconButton({ checklistOpen = false }) { Icon(Icons.Filled.Close, contentDescription = "준비물 팝업 닫기") }
                     }
                     if (items.isEmpty()) Text(summary.label, Modifier.padding(16.dp))
                     items.forEach { item ->
