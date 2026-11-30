@@ -43,8 +43,19 @@ internal class LocalScheduleServices(
             }
         }
 
+    suspend fun excludeOccurrence(id: String, day: LocalDate) = coordinator.excludeOccurrence {
+        sharedSchedules.saveAndPublish {
+            access.write {
+                excludeOccurrence(id, day)
+                loadAll() to Unit
+            }
+        }
+    }
+
     /** 알림 리시버가 예약 토큰으로 알림을 띄울 때 쓴다. */
     suspend fun deliver(id: String, token: String) = coordinator.deliver(id, token)
+    suspend fun nudge(id: String, day: LocalDate, token: String, show: () -> Unit) =
+        coordinator.nudge(id, day, token, show)
     suspend fun actOnNotification(id: String, day: LocalDate, token: String, snooze: Boolean) =
         coordinator.actOnNotification(id, day, token, snooze)
     suspend fun restoreAfterBoot() = coordinator.restoreAfterBoot()

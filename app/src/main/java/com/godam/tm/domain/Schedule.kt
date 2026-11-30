@@ -16,11 +16,12 @@ data class Schedule(
     val repeatMask: Int = 0,
     val departure: DeparturePlan? = null,
     val alertEnabled: Boolean = true,
+    val excludedDays: Set<LocalDate> = emptySet(),
 ) {
     init { require(validationError(title, date, startMinute, endMinute, location, repeatMask) == null) }
 
     fun occursOn(day: LocalDate): Boolean = if (repeatMask == 0) day == date else
-        !day.isBefore(date) && repeatMask and (1 shl (day.dayOfWeek.value - 1)) != 0
+        !day.isBefore(date) && day !in excludedDays && repeatMask and (1 shl (day.dayOfWeek.value - 1)) != 0
 }
 
 data class ScheduleDraft(

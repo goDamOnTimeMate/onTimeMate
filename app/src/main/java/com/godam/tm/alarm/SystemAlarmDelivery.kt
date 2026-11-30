@@ -56,6 +56,10 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
             ?.let { alarms.cancel(it); it.cancel() }
     }
 
+    override fun dismissOccurrence(alarm: DepartureAlarm) {
+        if (activeNotification(alarm.scheduleId, alarm.token) != null) dismiss(alarm.scheduleId)
+    }
+
     override fun show(schedule: Schedule, alarm: DepartureAlarm, preparation: PreparationSummary, onlyIfVisible: Boolean) {
         if (onlyIfVisible && activeNotification(schedule.id, alarm.token) == null) return
         val preferences = settings.now()
