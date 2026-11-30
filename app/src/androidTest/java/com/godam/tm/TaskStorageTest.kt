@@ -80,10 +80,11 @@ class TaskStorageTest {
                 db.saveFavorite(DepartureFavorite(id = "favorite", name = row.title, route = plan.route, preparationMinutes = 5))
             }
             SQLiteDatabase.openDatabase(app.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use {
+                it.execSQL("DROP TABLE schedule_exclusions")
                 it.execSQL("DROP TABLE tasks"); it.execSQL("DROP TABLE suggestion_draft"); it.version = 4
             }
             ScheduleDatabase(app, name).use { db ->
-                assertEquals(5, db.readableDatabase.version)
+                assertEquals(6, db.readableDatabase.version)
                 assertEquals(listOf(row), db.loadAll()); assertEquals(listOf(alarm), db.alarms())
                 assertEquals(listOf(preparation), db.preparations().items); assertTrue(db.preparations().isChecked(preparation.id, day))
                 assertEquals("favorite", db.favorites().single().id)

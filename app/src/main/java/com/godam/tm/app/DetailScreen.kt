@@ -75,18 +75,27 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
     }
 
     if (confirmDelete && schedule != null) {
+        val recurring = schedule.repeatMask != 0
         AlertDialog(onDismissRequest = { confirmDelete = false },
-            title = { Text(if (schedule.repeatMask != 0) "반복 일정을 모두 삭제할까요?" else "일정을 삭제할까요?") },
-            text = { Text(if (schedule.repeatMask != 0) "매주 반복되는 모든 날짜에서 사라져요." else "삭제하면 되돌릴 수 없어요.") },
-            confirmButton = { TextButton({ confirmDelete = false; model.deleteSchedule(id) { nav.close(page) } }) {
-                Text("삭제", color = MaterialTheme.colorScheme.error)
+            title = { Text(if (recurring) "어떤 일정을 삭제할까요?" else "일정을 삭제할까요?") },
+            text = {
+                if (recurring) {
+                    TextButton({
+                        confirmDelete = false
+                        model.excludeOccurrence(id, day) { nav.close(page) }
+                    }, enabled = !model.busy) { Text("이 날짜만 제외") }
+                } else Text("삭제하면 되돌릴 수 없어요.")
+            },
+            confirmButton = { TextButton({ confirmDelete = false; model.deleteSchedule(id) { nav.close(page) } }, enabled = !model.busy) {
+                Text(if (recurring) "반복 일정 전체 삭제" else "삭제", color = MaterialTheme.colorScheme.error)
             } },
             dismissButton = { TextButton({ confirmDelete = false }) { Text("취소") } })
     }
 }
 
 @Composable
-private fun ConfirmationScreen(model: AppModel, schedule: Schedule, day: LocalDate, nav: Navigator) {
+internal fun ConfirmationScreen(model: AppModel, schedule: Schedule, day: LocalDate, nav: Navigator,
+                                loading: Boolean = !model.loaded && model.busy) {
     val alerts by model.alerts.collectAsState()
     val entry = alerts.entries.find { it.scheduleId == schedule.id && it.day == day }
     val occurrence = Occurrence(schedule, day)
@@ -99,6 +108,12 @@ private fun ConfirmationScreen(model: AppModel, schedule: Schedule, day: LocalDa
             Text(schedule.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(fullDayLabel(day) + " · " + timeLabel(schedule.startMinute))
             if (schedule.location.isNotBlank()) Text(schedule.location, style = MaterialTheme.typography.bodyMedium)
+            if (loading) {
+                StateRows("출발 시각 확인 중", 2)
+                SectionHeader("준비물 체크리스트")
+                StateRows("준비물 확인 중")
+                return@Column
+            }
             if (denied) Surface(shape = MaterialTheme.shapes.small, color = colors.errorContainer) {
                 Text("알림 권한이 꺼져 있어요. 출발 알림을 표시하지 못했어요.",
                     Modifier.fillMaxWidth().padding(12.dp), color = colors.onErrorContainer)
@@ -120,7 +135,9 @@ private fun ConfirmationScreen(model: AppModel, schedule: Schedule, day: LocalDa
             Checklist(model, schedule, day) { nav.open(Page.Edit(schedule.id, day)) }
         }
         Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (denied) {
+            if (loading) {
+                Button({}, Modifier.fillMaxWidth(), enabled = false) { Text("지금 출발했어요") }
+            } else if (denied) {
                 Button({ nav.open(Page.Permissions) }, Modifier.fillMaxWidth()) { Text("알림 설정 열기") }
                 OutlinedButton({ nav.select(Tab.HOME) }, Modifier.fillMaxWidth()) { Text("홈에서 시간 확인") }
             } else {

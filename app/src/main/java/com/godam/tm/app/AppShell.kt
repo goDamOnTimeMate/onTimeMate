@@ -33,26 +33,40 @@ internal class Navigator(
 )
 
 @Composable
-internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Unit) {
+internal fun AppShell(model: AppModel, link: DetailLink?, lookup: DepartureLookupUi = DepartureLookupUi.Saved, consumeLink: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var stack by rememberSaveable(stateSaver = PageStackSaver) { mutableStateOf(emptyList<Page>()) }
     var calendarDay by rememberSaveable { mutableLongStateOf(model.today().toEpochDay()) }
     var registerDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var registerWeekly by rememberSaveable { mutableStateOf(false) }
     val prefs by model.prefs.collectAsState()
     val holder = rememberSaveableStateHolder()
     val snackbar = remember { SnackbarHostState() }
+
+    var dirtyForms by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    fun markDirty(key: String, dirty: Boolean) {
+        if (dirty != (key in dirtyForms))
+            dirtyForms = ArrayList(if (dirty) dirtyForms + key else dirtyForms - key)
+    }
+    var pendingDestination by rememberSaveable { mutableStateOf<String?>(null) }
 
     val nav = remember {
         fun close(page: Page) {
             val index = stack.lastIndexOf(page)
             if (index < 0) return
             stack = stack.toMutableList().apply { removeAt(index) }
-            if (page !in stack) holder.removeState(page.encode())
+            if (page !in stack) {
+                holder.removeState(page.encode())
+                markDirty(page.encode(), false)
+            }
         }
 
         fun clearStack() {
             stack.forEach { holder.removeState(it.encode()) }
             stack = emptyList()
+            holder.removeState("registration")
+            registerDay = null
+            dirtyForms = arrayListOf()
         }
 
         Navigator(
@@ -64,6 +78,7 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
                 clearStack()
                 tab = Tab.CALENDAR
                 calendarDay = day.toEpochDay()
+                registerWeekly = false
                 registerDay = day.toEpochDay()
             },
         )
@@ -72,6 +87,7 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
     val notificationOpen = stack.any { it is Page.Detail && it.fromNotification }
     LaunchedEffect(link) {
         if (link != null) {
+            pendingDestination = null
             val next = Page.Detail(link.id, link.date, fromNotification = true)
             val current = stack.lastOrNull()
             if (current != next) {
@@ -89,35 +105,74 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
     LaunchedEffect(model.message) {
         model.message?.let { snackbar.showSnackbar(it); model.message = null }
     }
-    BackHandler(stack.isNotEmpty() || tab != Tab.HOME) {
-        if (stack.isNotEmpty()) nav.back() else tab = Tab.HOME
-    }
-
     val page = stack.lastOrNull()
+    fun go(destination: String) {
+        when (destination) {
+            "back" -> nav.back()
+            "register" -> nav.register(LocalDate.ofEpochDay(calendarDay))
+            else -> nav.select(Tab.valueOf(destination))
+        }
+    }
+    fun request(destination: String) {
+        if (model.busy && (page != null || registerDay != null)) return
+        val losesDraft = if (destination == "back") page?.encode() in dirtyForms else dirtyForms.isNotEmpty()
+        if (losesDraft) pendingDestination = destination else go(destination)
+    }
+    val activity = androidx.activity.compose.LocalActivity.current
+    var exitPressedAt by remember(tab, page, registerDay) { mutableLongStateOf(-2000L) }
+    BackHandler {
+        when {
+            page != null -> request("back")
+            tab != Tab.HOME -> nav.select(Tab.HOME)
+            else -> {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - exitPressedAt < 2000) activity?.finish()
+                else {
+                    exitPressedAt = now
+                    activity?.let { android.widget.Toast.makeText(it, "한 번 더 누르면 앱이 종료돼요.", android.widget.Toast.LENGTH_SHORT).show() }
+                }
+            }
+        }
+    }
+    pendingDestination?.let { destination ->
+        AlertDialog(onDismissRequest = { pendingDestination = null }, title = { Text("작성한 내용을 버리고 이동할까요?") },
+            confirmButton = { TextButton({
+                pendingDestination = null
+                go(destination)
+            }, enabled = !model.busy) { Text("버리기") } },
+            dismissButton = { TextButton({ pendingDestination = null }) { Text("계속 작성") } })
+    }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = { if (page == null) BottomTabs(tab, nav.select) { nav.register(LocalDate.ofEpochDay(calendarDay)) } },
+        bottomBar = {
+            if (page != Page.Permissions || prefs.permissionsShown)
+                BottomTabs(tab, { request(it.name) }) { request("register") }
+        },
     ) { inset ->
         Box(Modifier.padding(inset).fillMaxSize()) {
             holder.SaveableStateProvider(page?.encode() ?: tab.name) {
                 when (page) {
                     null -> when (tab) {
-                        Tab.HOME -> HomeScreen(model, nav)
-                        Tab.CALENDAR -> CalendarScreen(model, nav, LocalDate.ofEpochDay(calendarDay)) {
-                            calendarDay = it.toEpochDay()
-                        }
+                        Tab.HOME -> HomeScreen(model, nav, lookup)
+                        Tab.CALENDAR -> CalendarScreen(model, nav, LocalDate.ofEpochDay(calendarDay),
+                            registerWeekly = {
+                                registerWeekly = true
+                                registerDay = it.toEpochDay()
+                            },
+                            select = { calendarDay = it.toEpochDay() },
+                        )
                         Tab.TODO -> TodoScreen(model)
                         Tab.MY -> MyScreen(model, nav)
                     }
                     is Page.Detail -> DetailScreen(model, nav, page)
-                    is Page.Edit -> EditScreen(model, page.id, close = { nav.close(page) }) { saved ->
+                    is Page.Edit -> EditScreen(model, page.id, onDirty = { markDirty(page.encode(), it) }, close = { nav.close(page) }) { saved ->
                         val parent = stack.getOrNull(stack.lastIndexOf(page) - 1)
                         nav.close(page)
                         if (parent is Page.Detail && parent.id == page.id && parent.day == page.day && !saved.occursOn(page.day))
                             nav.close(parent)
                     }
                     Page.Settings -> SettingsScreen(model, nav)
-                    Page.Suggestion -> SuggestionScreen(model, nav)
+                    Page.Suggestion -> SuggestionScreen(model, { markDirty(page.encode(), it) }) { request("back") }
                     Page.Permissions -> PermissionScreen(model, nav)
                 }
             }
@@ -125,7 +180,8 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
     }
     if (!notificationOpen) registerDay?.let { day ->
         holder.SaveableStateProvider("registration") {
-            RegisterSheet(model, LocalDate.ofEpochDay(day), close = {
+            RegisterSheet(model, LocalDate.ofEpochDay(day), weekly = registerWeekly, onDirty = { markDirty("registration", it) }, close = {
+                markDirty("registration", false)
                 registerDay = null
                 holder.removeState("registration")
             })

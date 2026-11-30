@@ -1,6 +1,5 @@
 package com.godam.tm
 
-import android.content.Intent
 import android.os.Bundle
 import android.os.Process
 import android.os.SystemClock
@@ -28,7 +27,7 @@ class Calendar100Test {
     private val runner = InstrumentationRegistry.getInstrumentation()
     private val day = LocalDate.parse(InstrumentationRegistry.getArguments().getString("date"))
     private val expected = (0 until 100).map { i ->
-        val minute = if (i == 0) 1430 else 480 + i * 4
+        val minute = if (i == 0) 1 else 480 + i * 4
         val date = if (i == 0) day else day.withDayOfMonth(1).plusDays((i % day.lengthOfMonth()).toLong())
         val plan = if (i % 5 == 1) DeparturePlan(RouteInput(RoutePlace("집"), RoutePlace("학교"), TravelMode.TRANSIT),
             i, TravelEstimate(600L + i)) else null
@@ -37,17 +36,14 @@ class Calendar100Test {
     }
     private val probe = expected.first()
     private val store get() = app.localSchedules.schedules
-    private fun entry(title: String) = "${timeLabel(probe.startMinute)}  $title"
     private fun verify(rows: List<Schedule>) = assertEquals(expected.sortedBy { it.id }, rows.sortedBy { it.id })
     private fun report(name: String, value: String) = runner.sendStatus(2, Bundle().apply { putString(name, value) })
-    private fun launch(link: Boolean = false): ActivityScenario<LocalScheduleActivity> {
-        val intent = Intent(app, LocalScheduleActivity::class.java)
-        if (link) intent.putExtra("scheduleId", probe.id).putExtra("day", day.toString())
-        return ActivityScenario.launch(intent)
-    }
+    private fun launch(): ActivityScenario<MainActivity> =
+        ActivityScenario.launch(requireNotNull(app.packageManager.getLaunchIntentForPackage(app.packageName)))
 
     @Test fun seed() {
         check(app.packageName == "com.godam.tm.calendarBenchmark")
+        runBlocking { app.preferences.save(app.preferences.now().copy(permissionsShown = true, alertsEnabled = false)) }
         ScheduleDatabase(app).use { db ->
             db.transaction {
                 val oldRows = db.loadAll()
@@ -61,21 +57,22 @@ class Calendar100Test {
 
     @Test fun calendar() {
         repeat(30) {
-            launch(link = true).use { scenario ->
+            launch().use { scenario ->
                 val screen = Screen(scenario)
-                screen.click("홈으로")
-                val ms = screen.measure("캘린더 열기", "${day.year}년 ${day.monthValue}월")
-                screen.await(entry(probe.title))
+                screen.await("홈")
+                val ms = screen.measure("캘린더", "${day.year}년 ${day.monthValue}월")
+                screen.await(probe.title)
                 report("calendar_ms", ms.toString())
             }
         }
         launch().use { scenario ->
             val screen = Screen(scenario)
+            screen.click("캘린더")
             val other = if (day.dayOfMonth == 1) day.plusDays(1) else day.minusDays(1)
             repeat(30) { i ->
                 val target = if (i % 2 == 0) other else day
                 val count = expected.count { it.occursOn(target) }
-                val cell = "${target}, 일정 ${count}건"
+                val cell = "${target.monthValue}월 ${target.dayOfMonth}일" + (if (target == day) ", 오늘" else "") + ", 일정 ${count}개"
                 val ms = screen.measure(cell, cell, requireSelected = true)
                 report("day_select_ms", ms.toString())
             }
@@ -85,17 +82,22 @@ class Calendar100Test {
     @Test fun save() {
         launch().use { scenario ->
             val screen = Screen(scenario)
+            screen.click("캘린더")
             var title = probe.title
             repeat(30) { i ->
                 screen.scrollDown()
-                screen.awaitVisible(entry(title))
-                screen.click(entry(title))
-                screen.click("일정 수정")
+                screen.await(title)
+                screen.click(title)
+                screen.click("수정")
                 title = if (i == 29) probe.title else "검증 수정 $i"
                 screen.setTitle(title)
                 screen.awaitTitle(title)
                 screen.scrollDown()
-                val ms = screen.measure("일정 저장", entry(title))
+                val ms = screen.measure("저장", title)
+                screen.await("일정 상세")
+                screen.click("뒤로")
+                screen.await("${day.year}년 ${day.monthValue}월")
+                screen.await(title)
                 report("save_ms", ms.toString())
             }
             verify(runBlocking { store.load() })
@@ -117,7 +119,9 @@ class Calendar100Test {
 
     @Test fun reopened() {
         launch().use { scenario ->
-            Screen(scenario).await(entry(probe.title))
+            val screen = Screen(scenario)
+            screen.click("캘린더")
+            screen.await(probe.title)
             verify(app.localSchedules.scheduleRows.value)
             report("retained_pid", Process.myPid().toString())
         }
@@ -125,7 +129,7 @@ class Calendar100Test {
 }
 
 /** Drive the normal Compose handlers on the real display clock. No Compose test clock or production probes. */
-private class Screen(private val scenario: ActivityScenario<LocalScheduleActivity>) {
+private class Screen(private val scenario: ActivityScenario<MainActivity>) {
     private fun View.composeRoot(): RootForTest? {
         if (this is RootForTest) return this
         if (this is ViewGroup) for (i in 0 until childCount) getChildAt(i).composeRoot()?.let { return it }
@@ -160,11 +164,10 @@ private class Screen(private val scenario: ActivityScenario<LocalScheduleActivit
     }
 
     fun await(text: String) = withNode(text, { it.matches(text) }) { _, _ -> }
-    fun awaitVisible(text: String) = withNode(text, { it.matches(text) && it.boundsInWindow.height > 0f }) { _, _ -> }
     fun awaitTitle(text: String) = withNode(text, {
         it.config.getOrNull(SemanticsProperties.EditableText)?.text == text
     }) { _, _ -> }
-    fun click(text: String) = withNode(text, { it.matches(text) }) { _, node ->
+    fun click(text: String) = withNode(text, { it.matches(text) && it.config.contains(SemanticsActions.OnClick) && !it.config.contains(SemanticsProperties.Disabled) }) { _, node ->
         check(node.config[SemanticsActions.OnClick].action!!.invoke())
     }
     fun scrollDown() = withNode("scroll", { it.config.contains(SemanticsActions.ScrollBy) }) { _, node ->

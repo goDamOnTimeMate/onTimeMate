@@ -50,7 +50,7 @@ internal fun InlineProblem(message: String, action: String, retry: () -> Unit) {
     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
         Column(Modifier.fillMaxWidth().padding(12.dp)) {
             Text(message, color = MaterialTheme.colorScheme.onErrorContainer)
-            TextButton(retry) { Text(action, color = MaterialTheme.colorScheme.onErrorContainer) }
+            Button(retry, Modifier.fillMaxWidth()) { Text(action) }
         }
     }
 }

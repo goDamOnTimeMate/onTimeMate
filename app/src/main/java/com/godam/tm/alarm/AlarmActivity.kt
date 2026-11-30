@@ -128,7 +128,7 @@ private val clock = DateTimeFormatter.ofPattern("HH:mm")
 @Composable
 private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, openDetail: () -> Unit, close: () -> Unit) {
     val rows by model.rows.collectAsState()
-    val schedule = rows.find { it.id == id }
+    val schedule = rows.find { it.id == id && it.occursOn(day) }
     val now by produceState(model.clock.instant()) { while (true) { delay(1_000); value = model.clock.instant() } }
     val zone = model.clock.zone
 
@@ -140,8 +140,8 @@ private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, openDetail:
             Text(clock.format(now.atZone(zone)), fontSize = 60.sp, fontWeight = FontWeight.Light)
             Text(now.atZone(zone).format(DateTimeFormatter.ofPattern("M월 d일 (E)", java.util.Locale.KOREAN)))
             if (schedule == null) {
-                Text(if (model.loaded) "삭제된 일정이에요." else "일정을 불러오는 중이에요…")
-                TextButton(close) { Text("닫기") }
+                Text(if (model.loaded) "이 날짜에는 일정이 없어요." else "일정을 불러오는 중이에요…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(close, Modifier.fillMaxWidth()) { Text("닫기") }
                 return@Column
             }
             Panel {

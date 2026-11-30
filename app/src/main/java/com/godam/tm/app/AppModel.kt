@@ -78,7 +78,7 @@ internal class AppModel(
             preparations = services.saveWithPreparations(schedule, isNew, items)
             services.alerts.refreshPreparations()
             message = if (isNew) "일정을 등록했어요." else "일정을 수정했어요."
-            done(schedule)
+            done(rows.value.first { it.id == schedule.id })
         }
 
     fun deleteSchedule(id: String, done: () -> Unit = {}) = launch("일정을 삭제하지 못했어요.") {
@@ -86,6 +86,12 @@ internal class AppModel(
         loadPreparations()
         tasks = services.tasks.load()
         message = "일정을 삭제했어요."
+        done()
+    }
+
+    fun excludeOccurrence(id: String, day: LocalDate, done: () -> Unit) = launch("이 날짜를 제외하지 못했어요.") {
+        services.excludeOccurrence(id, day)
+        message = "이 날짜의 일정만 제외했어요."
         done()
     }
 

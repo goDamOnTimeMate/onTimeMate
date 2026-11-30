@@ -19,18 +19,18 @@ class SkeletonIsolationTest {
         for (name in listOf("POST_NOTIFICATIONS","RECEIVE_BOOT_COMPLETED","USE_FULL_SCREEN_INTENT"))
             assertTrue(name, "android.permission.$name" in permissions)
     }
-    @Test fun freshSchemaHasAllEightApplicationTables() {
+    @Test fun freshSchemaHasAllNineApplicationTables() {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val dbName = "skeleton-schema-test.db"
         try {
             ScheduleDatabase(app,dbName).use { helper ->
                 val db = helper.readableDatabase
-                assertEquals(5,db.version)
+                assertEquals(6,db.version)
                 val names = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'",null).use {
                     buildSet { while(it.moveToNext()) add(it.getString(0)) }
                 } - "android_metadata" - "sqlite_sequence"
                 assertEquals(setOf("schedules","route_estimates","departure_favorites","departure_alarms",
-                    "preparation_items","preparation_checks","tasks","suggestion_draft"),names)
+                    "preparation_items","preparation_checks","tasks","suggestion_draft","schedule_exclusions"),names)
             }
         } finally { app.deleteDatabase(dbName) }
     }

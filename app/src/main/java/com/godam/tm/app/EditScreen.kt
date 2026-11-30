@@ -13,7 +13,7 @@ import com.godam.tm.domain.Schedule
 
 /** 등록된 일정의 제목, 이동 수단, 도착 시간, 준비 시간 등을 고친다. */
 @Composable
-internal fun EditScreen(model: AppModel, id: String, close: () -> Unit, saved: (Schedule) -> Unit) {
+internal fun EditScreen(model: AppModel, id: String, onDirty: (Boolean) -> Unit, close: () -> Unit, saved: (Schedule) -> Unit) {
     val rows by model.rows.collectAsState()
     val prefs by model.prefs.collectAsState()
     val schedule = rows.find { it.id == id }
@@ -28,19 +28,22 @@ internal fun EditScreen(model: AppModel, id: String, close: () -> Unit, saved: (
         }
         return
     }
-    if (model.preparationError) {
+    var initialized by rememberSaveable(id) { mutableStateOf(false) }
+    if (!initialized && model.preparationError) {
         Column {
             PageBar("일정 수정", close)
             InlineProblem("준비물을 불러와야 수정할 수 있어요.", "다시 불러오기", model::retryPreparations)
         }
         return
     }
+    SideEffect { initialized = true }
     val initial = remember(id) {
         ScheduleForm.from(schedule, model.preparations.forSchedule(id).map { it.name }, prefs)
     }
     var form by rememberSaveable(id, stateSaver = scheduleFormSaver(schedule)) { mutableStateOf(initial) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     val changed = form != initial
+    SideEffect { onDirty(changed) }
     val saveError = model.scheduleSaveError(id)
     fun discard() { model.clearScheduleSaveError(id); close() }
     fun leave() {
