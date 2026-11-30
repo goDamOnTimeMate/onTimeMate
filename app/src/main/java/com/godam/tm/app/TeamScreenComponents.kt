@@ -3,6 +3,8 @@ package com.godam.tm.app
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -56,7 +58,7 @@ internal fun InlineProblem(message: String, action: String, retry: () -> Unit) {
 }
 
 @Composable
-internal fun OfflineNotice(message: String) {
+internal fun rememberNetworkConnected(): Boolean {
     val context = LocalContext.current
     val manager = remember(context) { context.getSystemService(ConnectivityManager::class.java) }
     fun online() = manager.getNetworkCapabilities(manager.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
@@ -68,11 +70,16 @@ internal fun OfflineNotice(message: String) {
             }
             override fun onLost(network: Network) { connected = online() }
         }
-        manager.registerDefaultNetworkCallback(callback)
+        manager.registerDefaultNetworkCallback(callback, Handler(Looper.getMainLooper()))
         connected = online()
         onDispose { manager.unregisterNetworkCallback(callback) }
     }
-    if (!connected) {
+    return connected
+}
+
+@Composable
+internal fun OfflineNotice(message: String) {
+    if (!rememberNetworkConnected()) {
         Surface(shape = MaterialTheme.shapes.small, color = colorResource(R.color.offline_surface)) {
             Text("오프라인 · $message", Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
                 color = colorResource(R.color.on_offline_surface), style = MaterialTheme.typography.labelMedium)

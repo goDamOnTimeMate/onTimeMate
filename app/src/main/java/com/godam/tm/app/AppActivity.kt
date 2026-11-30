@@ -24,7 +24,7 @@ open class AppActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val app = application as TmApplication
-                AppModel(app.localSchedules, app.preferences, GeocoderPlaceSearch(app), app.clock)
+                AppModel(app.localSchedules, app.preferences, GeocoderPlaceSearch(app), app.clock, app.suggestionSender)
             }
         }
     }

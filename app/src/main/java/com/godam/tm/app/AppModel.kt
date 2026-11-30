@@ -24,6 +24,7 @@ internal class AppModel(
     private val settings: SharedPreferenceStore,
     val places: PlaceSearch,
     val clock: Clock,
+    private val suggestionSender: SuggestionSender? = null,
 ) : ViewModel() {
     val rows: StateFlow<List<Schedule>> = services.scheduleRows
     val prefs: StateFlow<UserPreferences> = settings.state
@@ -32,7 +33,11 @@ internal class AppModel(
     var preparations by mutableStateOf(PreparationData()); private set
     var preparationError by mutableStateOf(false); private set
     var tasks by mutableStateOf(emptyList<TaskItem>()); private set
-    var draft by mutableStateOf(""); private set
+    var suggestionDraft by mutableStateOf(SavedSuggestion()); private set
+    var suggestionLoaded by mutableStateOf(false); private set
+    var suggestionBusy by mutableStateOf(false); private set
+    var suggestionMessage by mutableStateOf<String?>(null); private set
+    val hasSuggestionServer get() = suggestionSender != null
     var calendarLoad by mutableStateOf(CalendarLoad.LOADING); private set
     var loaded by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
@@ -61,7 +66,6 @@ internal class AppModel(
         }
         loadPreparations()
         tasks = services.tasks.load()
-        draft = services.drafts.load()
         services.alerts.restore()
         loaded = true
     }
@@ -119,9 +123,50 @@ internal class AppModel(
         tasks = services.tasks.delete(task.id)
     }
 
-    fun saveDraft(content: String, done: () -> Unit = {}) = launch("건의 내용을 저장하지 못했어요.") {
-        draft = services.drafts.save(content)
+    fun loadSuggestion() = changeSuggestion("건의 내용을 불러오지 못했어요.") {
+        suggestionDraft = services.drafts.state()
+        suggestionLoaded = true
+    }
+
+    fun saveDraft(content: String, done: () -> Unit = {}) = changeSuggestion("건의 내용을 저장하지 못했어요.") {
+        suggestionDraft = services.drafts.saveState(content)
+        suggestionMessage = "임시 저장했어요."
         done()
+    }
+
+    fun submitSuggestion(content: String, online: Boolean) = changeSuggestion("건의 제출 상태를 저장하지 못했어요.") {
+        val queued = services.drafts.queue(content.trim())
+        suggestionDraft = queued
+        val sender = suggestionSender
+        if (!online || sender == null) return@changeSuggestion
+        val id = checkNotNull(queued.requestId)
+        try {
+            sender.submit(id, queued.content)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            suggestionMessage = "접수 결과를 확인할 수 없어요."
+            return@changeSuggestion
+        }
+        suggestionDraft = services.drafts.acknowledge(id)
+        suggestionMessage = "건의사항을 접수했어요."
+    }
+
+    private fun changeSuggestion(failure: String, action: suspend () -> Unit) {
+        if (suggestionBusy) return
+        suggestionBusy = true
+        suggestionMessage = null
+        viewModelScope.launch {
+            try {
+                action()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                suggestionMessage = failure
+            } finally {
+                suggestionBusy = false
+            }
+        }
     }
 
     fun updatePrefs(change: (UserPreferences) -> UserPreferences) = launch("설정을 저장하지 못했어요.") {

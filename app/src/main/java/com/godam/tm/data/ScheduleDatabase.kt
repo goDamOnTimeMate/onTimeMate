@@ -11,8 +11,9 @@ import org.json.JSONObject
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.util.UUID
 
-class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAME) : SQLiteOpenHelper(context, name, null, 6) {
+class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAME) : SQLiteOpenHelper(context, name, null, 7) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -37,7 +38,7 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(oldVersion in 1..5 && newVersion == 6) { "Missing database migration: $oldVersion to $newVersion" }
+        check(oldVersion in 1..6 && newVersion == 7) { "Missing database migration: $oldVersion to $newVersion" }
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE schedules ADD COLUMN departure TEXT")
             createDepartureTables(db)
@@ -48,7 +49,8 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
         }
         if (oldVersion < 4) createPreparationTables(db)
         if (oldVersion < 5) createTaskTables(db)
-        createOccurrenceExclusions(db)
+        if (oldVersion < 6) createOccurrenceExclusions(db)
+        if (oldVersion >= 5) db.execSQL("ALTER TABLE suggestion_draft ADD COLUMN request_id TEXT")
     }
 
     private fun createOccurrenceExclusions(db: SQLiteDatabase) {
@@ -75,7 +77,8 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
             completed INTEGER NOT NULL DEFAULT 0 CHECK(completed IN (0, 1)))""")
         db.execSQL("CREATE INDEX tasks_day ON tasks(day)")
         db.execSQL("""CREATE TABLE suggestion_draft (
-            id INTEGER PRIMARY KEY CHECK(id = 1), content TEXT NOT NULL CHECK(length(content) <= 2000))""")
+            id INTEGER PRIMARY KEY CHECK(id = 1), content TEXT NOT NULL CHECK(length(content) <= 2000),
+            request_id TEXT)""")
     }
 
     fun tasks(): List<TaskItem> = readableDatabase.query("tasks", null, null, null, null, null, "day, rowid").use { c ->
@@ -99,12 +102,38 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
         check(writableDatabase.update("tasks", ContentValues().apply { put("completed", if (completed) 1 else 0) }, "id = ?", arrayOf(id)) == 1)
     }
 
-    fun suggestionDraft(): String = readableDatabase.query("suggestion_draft", arrayOf("content"), "id = 1", null, null, null, null).use {
-        if (it.moveToFirst()) it.getString(0) else ""
-    }
+    fun suggestionDraft(): String = suggestionState().content
+
+    internal fun suggestionState(): SavedSuggestion =
+        readableDatabase.query("suggestion_draft", arrayOf("content", "request_id"), "id = 1", null, null, null, null).use {
+            if (it.moveToFirst()) SavedSuggestion(it.getString(0), it.getString(1)) else SavedSuggestion()
+        }
+
     fun saveSuggestionDraft(content: String) {
         require(suggestionError(content) == null)
-        val values = ContentValues().apply { put("id", 1); put("content", content) }
+        val previous = suggestionState()
+        writeSuggestion(SavedSuggestion(content, previous.requestId.takeIf { previous.content == content }))
+    }
+
+    internal fun queueSuggestion(content: String): SavedSuggestion {
+        require(content.isNotBlank() && suggestionError(content) == null)
+        val previous = suggestionState()
+        if (previous.content == content && previous.requestId != null) return previous
+        val queued = SavedSuggestion(content, UUID.randomUUID().toString())
+        writeSuggestion(queued)
+        return queued
+    }
+
+    internal fun acknowledgeSuggestion(requestId: String) {
+        writableDatabase.delete("suggestion_draft", "id = 1 AND request_id = ?", arrayOf(requestId))
+    }
+
+    private fun writeSuggestion(draft: SavedSuggestion) {
+        val values = ContentValues().apply {
+            put("id", 1)
+            put("content", draft.content)
+            put("request_id", draft.requestId)
+        }
         check(writableDatabase.insertWithOnConflict("suggestion_draft", null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L)
     }
 
