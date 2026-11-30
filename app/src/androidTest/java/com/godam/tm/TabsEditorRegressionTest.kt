@@ -9,6 +9,7 @@ import com.godam.tm.data.GeocoderPlaceSearch
 import com.godam.tm.data.LocalScheduleServices
 import com.godam.tm.data.ScheduleDatabase
 import java.util.UUID
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -120,6 +121,35 @@ class TabsEditorRegressionTest {
             }
         } finally {
             app.deleteDatabase(name)
+        }
+    }
+
+    @Test fun weekdayRegistrationAndExclusionUseTheSameOccurrence() = withSchedules { _, _ ->
+        val day = LocalDate.now(app.clock).with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.MONDAY))
+        val title = "반복 검증-${UUID.randomUUID()}"
+        val store = app.localSchedules.schedules
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { activity ->
+                ui.onNodeWithText("캘린더").performClick()
+                ui.onNodeWithContentDescription("월요일 반복 일정 등록").performClick()
+                seen("반복 일정 등록")
+                replaceTitle(title)
+                ui.onNodeWithText("등록하기").performSemanticsAction(SemanticsActions.OnClick)
+                ui.waitUntil(8000) { app.localSchedules.scheduleRows.value.any { it.title == title } }
+                val schedule = app.localSchedules.scheduleRows.value.single { it.title == title }
+                assertEquals(day, schedule.date)
+                assertEquals(1, schedule.repeatMask)
+                activity.onActivity { it.startActivity(open(schedule)) }
+                seen("일정 상세")
+                ui.onNodeWithContentDescription("삭제").performClick()
+                ui.onNodeWithText("이 날짜만 제외").performClick()
+                ui.waitUntil(8000) { app.localSchedules.scheduleRows.value.single { it.id == schedule.id }.excludedDays.contains(day) }
+                val restored = runBlocking { store.load().single { it.id == schedule.id } }
+                assertEquals(false, restored.occursOn(day))
+                assertEquals(true, restored.occursOn(day.plusWeeks(1)))
+            }
+        } finally {
+            runBlocking { store.load().filter { it.title == title }.forEach { store.delete(it.id) } }
         }
     }
 
