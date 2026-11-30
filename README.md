@@ -37,7 +37,19 @@ Android Studio에서 이 폴더를 열고 **app → debug**로 실행하면 됩�
 
 - JDK 17 또는 21, Android SDK 36이 필요합니다. (Gradle 8.14는 JDK 25에서 실행되지 않습니다.)
 - 최소 지원 버전은 Android 8.0(API 26)입니다.
-- 인터넷 권한과 위치 권한은 쓰지 않습니다. 모든 데이터는 기기 안 SQLite에 저장합니다.
+- TMAP 이동시간 조회에는 인터넷 권한(`INTERNET`)을 사용합니다. 위치 권한은 요청하지 않으며, 조회할 경로의 출발지와 도착지는 좌표가 있는 검색 결과에서 선택합니다. 일정은 기기의 SQLite에, 앱 설정은 SharedPreferences에 저장합니다.
+
+### TMAP 조회를 켜고 실행하기
+
+팀 중계 관리자에게 Worker의 전체 HTTPS 주소를 받아 아래 예시의 주소를 교체하세요.
+
+```powershell
+$relayUrl = 'https://<Worker 이름>.<계정 하위 도메인>.workers.dev'
+Invoke-RestMethod "$relayUrl/health"
+.\gradlew.bat :app:assembleDebug "-PtmRelayUrl=$relayUrl"
+```
+
+중계 주소를 설정하지 않아도 앱을 빌드하고 이동시간 직접 입력과 직선거리 추정을 사용할 수 있습니다. TMAP API 키는 중계 서버의 Secret에 보관합니다. 앱 설치, 시연 절차 및 호출 한도는 [TMAP 시연 연결 가이드](docs/tmap-demo.md)를 참고하세요.
 
 ## 폴더 구조
 
@@ -64,5 +76,6 @@ app/src/debug/  팀 역할별 모의 데이터 화면 (마이 → 개발용 모�
 
 ## 아직 안 된 것
 
-- 실제 대중교통 경로 API 연동. 지금은 직접 입력하거나 직선거리로 어림합니다.
+- 메인 일정 등록·수정 화면의 출발 프리셋 연결.
+- 이 통합 빌드에서 TMAP 실조회, 최근값 선택, 연결 복구 후 다음 일정 재조회와 알림 예약 갱신을 실기기로 재확인.
 - 학교 계정(LMS)과 연동해 과제를 할 일로 가져오기.
