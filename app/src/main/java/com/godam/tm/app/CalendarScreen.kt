@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +32,9 @@ import com.godam.tm.ui.Coral
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.TemporalAdjusters
+import java.time.format.TextStyle
+import java.util.Locale
 
 /** 달력 칸. 앞뒤 빈칸은 null. 주의 시작 요일에 맞춰 7의 배수로 채운다. */
 internal fun monthCells(month: YearMonth, sundayFirst: Boolean): List<LocalDate?> {
@@ -47,7 +51,8 @@ internal fun weekHeader(sundayFirst: Boolean): List<String> =
 private const val PREVIEW = 3
 
 @Composable
-internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate, select: (LocalDate) -> Unit) {
+internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate,
+                            registerWeekly: (LocalDate) -> Unit, select: (LocalDate) -> Unit) {
     val rows by model.rows.collectAsState()
     val prefs by model.prefs.collectAsState()
     val today = model.today()
@@ -61,7 +66,7 @@ internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate, sel
         Panel(Modifier.padding(horizontal = 16.dp)) {
             MonthHeader(YearMonth.from(day), move = { months -> select(day.plusMonths(months)) })
             Spacer(Modifier.height(8.dp))
-            MonthGrid(rows, YearMonth.from(day), day, today, prefs.weekStartsOnSunday, select)
+            MonthGrid(rows, YearMonth.from(day), day, today, prefs.weekStartsOnSunday, registerWeekly, select)
         }
         Spacer(Modifier.height(20.dp))
         SectionHeader("${fullDayLabel(day)} · ${daily.size}개", Modifier.padding(horizontal = 20.dp)) {
@@ -99,12 +104,18 @@ private fun MonthHeader(month: YearMonth, move: (Long) -> Unit) {
 
 @Composable
 private fun MonthGrid(rows: List<Schedule>, month: YearMonth, selected: LocalDate, today: LocalDate, sundayFirst: Boolean,
-                      select: (LocalDate) -> Unit) {
+                      registerWeekly: (LocalDate) -> Unit, select: (LocalDate) -> Unit) {
     val header = weekHeader(sundayFirst)
     Row {
-        header.forEach { label ->
-            Text(label, Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                style = MaterialTheme.typography.labelMedium, color = weekdayColor(label))
+        header.forEachIndexed { index, label ->
+            val weekday = DayOfWeek.of(if (sundayFirst) (index + 6) % 7 + 1 else index + 1)
+            val start = selected.with(TemporalAdjusters.nextOrSame(weekday))
+            val description = "${weekday.getDisplayName(TextStyle.FULL, Locale.KOREAN)} 반복 일정 등록"
+            Box(Modifier.weight(1f).heightIn(min = 48.dp)
+                .clickable(enabled = start.year <= 2100, role = Role.Button) { registerWeekly(start) }
+                .semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = weekdayColor(label))
+            }
         }
     }
     Spacer(Modifier.height(4.dp))
