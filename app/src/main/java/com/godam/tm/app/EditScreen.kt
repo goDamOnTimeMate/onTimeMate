@@ -51,11 +51,15 @@ internal fun EditScreen(model: AppModel, id: String, onDirty: (Boolean) -> Unit,
                 Text("매주 반복되는 일정이라 모든 날짜에 함께 적용돼요.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            saveError?.let {
+                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.errorContainer) {
+                    Text(it, Modifier.fillMaxWidth().padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer)
+                }
+            }
             ScheduleFormFields(form, model.places, enabled = !model.busy, edit = {
                 form = it
                 model.clearScheduleSaveError(id)
             }, showItems = true)
-            saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(8.dp))
         }
         Button({

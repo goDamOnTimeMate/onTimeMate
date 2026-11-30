@@ -45,7 +45,7 @@ class TabsEditorRegressionTest {
             }
             seen("저장할 제목")
             ui.onNodeWithText("저장").performClick()
-            seen("일정 상세")
+            seen("출발 확인")
             seen("저장할 제목")
             val saved = runBlocking { app.localSchedules.schedules.load().single { it.id == editing.id } }
             assertEquals(editing.copy(title = "저장할 제목"), saved)
@@ -79,7 +79,7 @@ class TabsEditorRegressionTest {
             ui.onNodeWithContentDescription("뒤로").performClick()
             seen("버리기")
             ui.onNodeWithText("버리기").performClick()
-            seen("일정 상세")
+            seen("출발 확인")
             ui.onNodeWithContentDescription("수정").performClick()
             ui.waitUntil(8_000) { ui.onAllNodes(nameField).fetchSemanticsNodes().isNotEmpty() }
             ui.onNode(nameField).assertTextContains(editing.title)
@@ -147,7 +147,7 @@ class TabsEditorRegressionTest {
                 assertEquals(day, schedule.date)
                 assertEquals(1, schedule.repeatMask)
                 activity.onActivity { it.startActivity(open(schedule)) }
-                seen("일정 상세")
+                seen("출발 확인")
                 ui.onNodeWithContentDescription("삭제").performClick()
                 ui.onNodeWithText("이 날짜만 제외").performClick()
                 ui.waitUntil(8000) { app.localSchedules.scheduleRows.value.single { it.id == schedule.id }.excludedDays.contains(day) }
