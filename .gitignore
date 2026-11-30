@@ -6,5 +6,8 @@
 **/build/
 local.properties
 local-api.properties
+server/tmap-relay/.dev.vars
+server/tmap-relay/node_modules/
+server/tmap-relay/.wrangler/
 *.jks
 *.keystore
