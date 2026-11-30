@@ -2,6 +2,7 @@ package com.godam.tm
 
 import android.content.Intent
 import androidx.activity.compose.setContent
+import androidx.lifecycle.ViewModelProvider
 import com.godam.tm.app.AppModel
 import com.godam.tm.app.CalendarScreen
 import com.godam.tm.app.Navigator
@@ -17,6 +18,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.godam.tm.domain.Schedule
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
@@ -35,7 +37,12 @@ class TabsEditorRegressionTest {
             seen(alert.title)
             activity.recreate()
             seen(alert.title)
-            activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            activity.onActivity {
+                val model = ViewModelProvider(it)[AppModel::class.java]
+                model.refresh()
+                assertTrue(model.busy)
+                it.onBackPressedDispatcher.onBackPressed()
+            }
             seen("저장할 제목")
             ui.onNodeWithText("저장").performClick()
             seen("출발 확인")
