@@ -9,7 +9,7 @@
 |:---:|:---:|:---:|
 | <img src="docs/validation/team-ui/home.webp" width="220"> | <img src="docs/validation/team-ui/calendar.webp" width="220"> | <img src="docs/validation/team-ui/locked-alarm.webp" width="220"> |
 
-[팀 UI 설계서와 실행 화면 컷별 비교](docs/validation/team-ui/README.md)
+[팀 UI 적용 화면과 검증 기록](docs/validation/team-ui/README.md)
 
 ## 주요 기능
 
