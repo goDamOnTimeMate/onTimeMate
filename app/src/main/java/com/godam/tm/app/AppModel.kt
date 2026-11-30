@@ -24,6 +24,9 @@ internal class AppModel(
     private val settings: SharedPreferenceStore,
     val places: PlaceSearch,
     val clock: Clock,
+    private val travel: TravelTimeService,
+    private val network: NetworkStatus,
+    private val departureRefresh: RefreshNextDeparture,
     private val suggestionSender: SuggestionSender? = null,
 ) : ViewModel() {
     val rows: StateFlow<List<Schedule>> = services.scheduleRows
@@ -49,7 +52,40 @@ internal class AppModel(
     private val queue = Mutex()
     private var running = 0
 
-    init { load() }
+    init {
+        load()
+        viewModelScope.launch {
+            var wasOnline = network.online()
+            network.changes().collect { online ->
+                if (online && !wasOnline && loaded) {
+                    try { departureRefresh.refresh(rows.value, reconnected = true) }
+                    catch (cancel: CancellationException) { throw cancel }
+                    catch (_: Exception) { /* The saved estimate and alarm remain available. */ }
+                }
+                wasOnline = online
+            }
+        }
+    }
+
+    var lookingUp by mutableStateOf(false); private set
+
+    fun lookupTravel(form: ScheduleForm, force: Boolean = false, done: (TravelLookup) -> Unit) {
+        if (lookingUp) return
+        val query = RouteInput(form.origin, form.place, form.mode).resolve(clock.instant())
+        if (query == null) {
+            message = "출발지와 도착지를 검색해 좌표를 선택해 주세요."
+            return
+        }
+        lookingUp = true
+        viewModelScope.launch {
+            try {
+                val cached = if (force) null else travel.recent(query)
+                done(if (cached == null) travel.lookup(query, network.online())
+                    else TravelLookup.Unavailable(null, cached))
+            }
+            finally { lookingUp = false }
+        }
+    }
 
     fun today(): LocalDate = LocalDate.now(clock)
 

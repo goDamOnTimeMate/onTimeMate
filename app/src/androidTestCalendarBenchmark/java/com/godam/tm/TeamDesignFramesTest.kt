@@ -125,7 +125,8 @@ class TeamDesignFramesTest {
                 val lookup = mutableStateOf<DepartureLookupUi>(DepartureLookupUi.Saved)
                 lateinit var model: AppModel
                 activity.onActivity { screen ->
-                    model = AppModel(services, app.preferences, GeocoderPlaceSearch(app), clock)
+                    model = AppModel(services, app.preferences, GeocoderPlaceSearch(app), clock,
+                        app.travel, app.network, app.departureRefresh)
                     screen.setContent {
                         TmTheme { AppShell(model, null, consumeLink = {}, permissionTools = {}, lookup = lookup.value) }
                     }

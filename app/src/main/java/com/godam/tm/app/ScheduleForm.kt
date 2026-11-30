@@ -23,6 +23,8 @@ internal data class ScheduleForm(
     val itemInput: String = "",
     val alertEnabled: Boolean = true,
     val original: Schedule? = null,
+    val lookedUpEstimate: TravelEstimate? = null,
+    val lookedUpRoute: RouteInput? = null,
 ) {
     /** 매주 반복이면서 요일을 하나도 안 골랐다면 일정 날짜의 요일로 본다. */
     val repeatMask: Int get() = if (!weekly) 0 else days.takeIf { it != 0 } ?: (1 shl (date.dayOfWeek.value - 1))
@@ -72,9 +74,13 @@ internal data class ScheduleForm(
         val prepare = prepMinutes.trim().toInt()
         val old = original?.departure
         // 이동 시간과 경로를 그대로 두었다면 이전에 받은 값(조회 시각 포함)을 유지한다.
-        val estimate = if (old != null && old.route == route && (old.estimate.seconds + 59) / 60 == minutes.toLong()) old.estimate
-            else TravelEstimate(minutes * 60L)
-        return DeparturePlan(route, prepare, estimate, old?.refreshOnConnect == true && estimate == old.estimate)
+        val estimate = when {
+            lookedUpRoute == route && lookedUpEstimate != null && (lookedUpEstimate.seconds + 59) / 60 == minutes.toLong() -> lookedUpEstimate
+            old != null && old.route == route && (old.estimate.seconds + 59) / 60 == minutes.toLong() -> old.estimate
+            else -> TravelEstimate(minutes * 60L)
+        }
+        return DeparturePlan(route, prepare, estimate,
+            (estimate.fromCache || old?.refreshOnConnect == true && estimate == old.estimate))
     }
 
     companion object {

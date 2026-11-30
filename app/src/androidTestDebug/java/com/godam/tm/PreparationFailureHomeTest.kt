@@ -28,7 +28,7 @@ class PreparationFailureHomeTest {
     @get:Rule val ui = createAndroidComposeRule<DemoActivity>()
 
     @Test fun departureRemainsVisibleWhenPreparationsFailAndRetryRecovers() {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val context = ApplicationProvider.getApplicationContext<TmApplication>()
         val name = "preparation-failure-home.db"
         context.deleteDatabase(name)
         val database = ScheduleDatabase(context, name)
@@ -50,7 +50,8 @@ class PreparationFailureHomeTest {
         runBlocking { services.schedules.save(Schedule("failure-test", "조회 실패 테스트", day, 570, 660,
             departure = plan, alertEnabled = false), true) }
         val model = AppModel(services, SharedPreferenceStore(context, "preparation-failure-home"),
-            object : PlaceSearch { override suspend fun places(query: String) = emptyList<PlaceMatch>() }, clock)
+            object : PlaceSearch { override suspend fun places(query: String) = emptyList<PlaceMatch>() }, clock,
+            context.travel, context.network, context.departureRefresh)
         ui.runOnUiThread {
             ui.activity.setContent {
                 TmTheme {

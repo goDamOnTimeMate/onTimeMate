@@ -65,7 +65,7 @@ internal fun EditScreen(model: AppModel, id: String, onDirty: (Boolean) -> Unit,
                     Text(it, Modifier.fillMaxWidth().padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer)
                 }
             }
-            ScheduleFormFields(form, model.places, enabled = !model.busy, edit = {
+            ScheduleFormFields(form, model.places, model, enabled = !model.busy, edit = {
                 form = it
                 model.clearScheduleSaveError(id)
             }, showItems = true)

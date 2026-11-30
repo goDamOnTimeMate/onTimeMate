@@ -115,7 +115,7 @@ class TabsEditorRegressionTest {
                 ActivityScenario.launch(MainActivity::class.java).use { activity ->
                     activity.onActivity {
                         val model = AppModel(LocalScheduleServices(database, app.clock), app.preferences,
-                            GeocoderPlaceSearch(app), app.clock)
+                            GeocoderPlaceSearch(app), app.clock, app.travel, app.network, app.departureRefresh)
                         val nav = Navigator(open = {}, back = {}, close = {}, select = {}, register = {})
                         it.setContent { CalendarScreen(model, nav, day, registerWeekly = {}, select = {}) }
                     }
