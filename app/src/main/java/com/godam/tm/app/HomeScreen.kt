@@ -28,6 +28,13 @@ import java.time.format.DateTimeFormatter
 @Composable
 internal fun HomeScreen(model: AppModel, nav: Navigator) {
     val rows by model.rows.collectAsState()
+    val prefs by model.prefs.collectAsState()
+    LaunchedEffect(model.welcomeMascot) {
+        if (model.welcomeMascot) {
+            delay(5_000)
+            model.finishMascotWelcome()
+        }
+    }
     val now by produceState(model.clock.instant()) {
         while (true) { delay(30_000); value = model.clock.instant() }
     }
@@ -47,6 +54,12 @@ internal fun HomeScreen(model: AppModel, nav: Navigator) {
             }
         }
         item {
+            prefs.mascot?.takeIf { model.welcomeMascot || next == null }?.let { kind ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MascotImage(kind, if (model.welcomeMascot) MascotPose.WAVE else MascotPose.IDLE, Modifier.size(64.dp))
+                    if (model.welcomeMascot) Text("${kind.title}와 함께 시작해요!", Modifier.padding(start = 8.dp))
+                }
+            }
             if (!model.loaded) {
                 Panel { if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else TextButton(model::load) { Text("다시 불러오기") } }
             } else if (next == null) {
@@ -97,6 +110,7 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
     val summary = model.preparations.summary(schedule.id, next.day)
     var checklistOpen by rememberSaveable(schedule.id, next.day.toString()) { mutableStateOf(false) }
     val alerts by model.alerts.collectAsState()
+    val prefs by model.prefs.collectAsState()
     val departed = alerts.entries.any { it.scheduleId == schedule.id && it.day == next.day && it.phase == AlarmPhase.DEPARTED }
 
     Panel(Modifier.clickable(onClick = open)) {
@@ -151,6 +165,14 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         HorizontalDivider(Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        prefs.mascot?.takeUnless { model.welcomeMascot }?.let { kind ->
+            val pose = when {
+                summary.percent == 100 -> MascotPose.HAPPY
+                checklistOpen -> MascotPose.CHECK
+                else -> MascotPose.IDLE
+            }
+            MascotImage(kind, pose, Modifier.size(56.dp))
+        }
         Row(Modifier.fillMaxWidth().clickable { checklistOpen = !checklistOpen }.padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text("준비물 체크", fontWeight = FontWeight.SemiBold)

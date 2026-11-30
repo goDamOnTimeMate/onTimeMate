@@ -10,6 +10,7 @@ internal sealed interface Page {
     data class Detail(val id: String, val day: LocalDate, val fromNotification: Boolean = false) : Page
     data class Edit(val id: String, val day: LocalDate) : Page
     data object Settings : Page
+    data object Mascot : Page
     data object Suggestion : Page
     data object Permissions : Page
 
@@ -17,6 +18,7 @@ internal sealed interface Page {
         is Detail -> if (fromNotification) "notification|$id|$day" else "detail|$id|$day"
         is Edit -> "edit|$id|$day"
         Settings -> "settings"
+        Mascot -> "mascot"
         Suggestion -> "suggestion"
         Permissions -> "permissions"
     }
@@ -29,6 +31,7 @@ internal sealed interface Page {
                 "notification" -> Detail(parts[1], LocalDate.parse(parts[2]), fromNotification = true)
                 "edit" -> Edit(parts[1], LocalDate.parse(parts[2]))
                 "settings" -> Settings
+                "mascot" -> Mascot
                 "suggestion" -> Suggestion
                 "permissions" -> Permissions
                 else -> null

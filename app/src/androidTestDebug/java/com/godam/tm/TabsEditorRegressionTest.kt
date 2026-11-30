@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.godam.tm.domain.Schedule
+import com.godam.tm.domain.MascotKind
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -16,6 +17,34 @@ class TabsEditorRegressionTest {
     @get:Rule val ui = createEmptyComposeRule()
     private val app get() = ApplicationProvider.getApplicationContext<TmApplication>()
     private val nameField = hasSetTextAction() and hasText("일정 이름")
+
+    @Test fun mascotSetupCanBeChangedOrCancelledAndSurvivesRelaunch() = withSchedules { _, _ ->
+        runBlocking { app.preferences.saveMascot(null) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            seen("나와 닮은 메이트를 골라 주세요")
+            ui.onNodeWithText("이 메이트와 시작하기").performScrollTo().assertIsNotEnabled()
+            ui.onNodeWithText("동그라미 · 느긋한 메이트").performScrollTo().performClick()
+            ui.onNodeWithText("이 메이트와 시작하기").performScrollTo().performClick()
+            seen("느긋한 메이트와 함께 시작해요!")
+            ui.onNodeWithText("마이").performClick()
+            seen("느긋한 메이트")
+            ui.onNodeWithText("캐릭터 변경").performScrollTo().performClick()
+            ui.onNodeWithText("네모 · 계획적인 메이트").performScrollTo().performClick()
+            ui.onNodeWithText("취소").performScrollTo().performClick()
+            seen("느긋한 메이트")
+            assertEquals(MascotKind.CIRCLE, app.preferences.now().mascot)
+            ui.onNodeWithText("캐릭터 변경").performScrollTo().performClick()
+            ui.onNodeWithText("세모 · 꼼꼼한 메이트").performScrollTo().performClick()
+            ui.onNodeWithText("적용하기").performScrollTo().performClick()
+            seen("꼼꼼한 메이트")
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            seen("오늘 일정")
+            ui.onNodeWithText("나와 닮은 메이트를 골라 주세요").assertDoesNotExist()
+            ui.onNode(hasText("할 일") and hasClickAction()).performClick()
+            ui.onNodeWithContentDescription("세모 · 준비 확인").assertExists()
+        }
+    }
 
     @Test fun editingSurvivesNotificationAndActivityRecreation() = withSchedules { editing, alert ->
         ActivityScenario.launch<MainActivity>(open(editing)).use { activity ->
@@ -38,6 +67,13 @@ class TabsEditorRegressionTest {
 
     @Test fun registrationReturnsAfterNotificationWithoutCoveringTheDetail() = withSchedules { _, alert ->
         ActivityScenario.launch(MainActivity::class.java).use { activity ->
+            if (app.preferences.now().mascot == null) {
+                seen("나와 닮은 메이트를 골라 주세요")
+                ui.onNodeWithText("이 메이트와 시작하기").assertIsNotEnabled()
+                ui.onNodeWithText("동그라미 · 느긋한 메이트").performClick()
+                ui.onNodeWithText("이 메이트와 시작하기").performScrollTo().performClick()
+                seen("느긋한 메이트와 함께 시작해요!")
+            }
             ui.onNodeWithContentDescription("일정 추가").performClick()
             replaceTitle("등록 중인 입력")
             activity.onActivity { it.startActivity(open(alert)) }
@@ -101,6 +137,7 @@ class TabsEditorRegressionTest {
             runBlocking {
                 store.delete(editing.id)
                 store.delete(alert.id)
+                app.preferences.saveMascot(prefs.mascot)
                 app.preferences.save(prefs)
             }
         }

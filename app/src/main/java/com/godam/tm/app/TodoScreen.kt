@@ -41,6 +41,7 @@ internal fun List<TaskItem>.grouped(today: LocalDate): TaskGroups {
 @Composable
 internal fun TodoScreen(model: AppModel) {
     val rows by model.rows.collectAsState()
+    val prefs by model.prefs.collectAsState()
     val today = model.today()
     val groups = model.tasks.grouped(today)
     var showDone by rememberSaveable { mutableStateOf(false) }
@@ -51,6 +52,14 @@ internal fun TodoScreen(model: AppModel) {
         color = MaterialTheme.colorScheme.onSurfaceVariant) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        prefs.mascot?.let { kind ->
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MascotImage(kind, MascotPose.CHECK, Modifier.size(56.dp))
+                    Text("챙길 일을 하나씩 확인해요.", Modifier.padding(start = 8.dp))
+                }
+            }
+        }
         item { AddTask(today, !model.busy) { name, day -> model.addTask(name, day) } }
         if (model.tasks.isEmpty()) item { EmptyNote("과제나 챙길 일을 적어 두면 홈에서도 함께 보여 드려요.") }
         section("기한 지난 할 일", groups.overdue, rows, today, model)

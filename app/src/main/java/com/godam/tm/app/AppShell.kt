@@ -94,6 +94,10 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
     }
 
     val page = stack.lastOrNull()
+    if (prefs.permissionsShown && prefs.mascot == null && page == null && link == null) {
+        MascotPicker(model, firstSetup = true)
+        return
+    }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = { if (page == null) BottomTabs(tab, nav.select) { nav.register(LocalDate.ofEpochDay(calendarDay)) } },
@@ -117,6 +121,7 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
                             nav.close(parent)
                     }
                     Page.Settings -> SettingsScreen(model, nav)
+                    Page.Mascot -> MascotPicker(model, firstSetup = false, close = { nav.close(Page.Mascot) })
                     Page.Suggestion -> SuggestionScreen(model, nav)
                     Page.Permissions -> PermissionScreen(model, nav, permissionTools)
                 }

@@ -22,7 +22,14 @@ data class UserPreferences(
     val weekStartsOnSunday: Boolean = true,
     val permissionsShown: Boolean = false,
     val continuousRinging: Boolean = false,
+    val mascot: MascotKind? = null,
 )
+
+enum class MascotKind(val shape: String, val title: String, val description: String) {
+    CIRCLE("동그라미", "느긋한 메이트", "가끔 깜빡하지만, 함께 챙기면 괜찮아요."),
+    TRIANGLE("세모", "꼼꼼한 메이트", "필요한 일을 하나씩 확인하며 준비해요."),
+    SQUARE("네모", "계획적인 메이트", "미리 계획하고 빠짐없이 점검해요."),
+}
 
 interface PreferencesStore {
     suspend fun load(): UserPreferences

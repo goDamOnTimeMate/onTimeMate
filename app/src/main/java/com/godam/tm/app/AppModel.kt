@@ -32,6 +32,9 @@ internal class AppModel(
     var draft by mutableStateOf(""); private set
     var loaded by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
+    var mascotSaving by mutableStateOf(false); private set
+    var mascotSaveError by mutableStateOf(false); private set
+    var welcomeMascot by mutableStateOf(false); private set
     private var failedScheduleId by mutableStateOf<String?>(null)
     /** 화면 아래 스낵바로 한 번 보여 주고 지운다. */
     var message by mutableStateOf<String?>(null)
@@ -102,6 +105,29 @@ internal class AppModel(
         settings.save(change(settings.now()))
         // 알림을 끄고 켜면 예약도 다시 맞춘다.
         services.alerts.restore()
+    }
+
+    fun clearMascotError() { mascotSaveError = false }
+
+    fun finishMascotWelcome() { welcomeMascot = false }
+
+    fun saveMascot(kind: MascotKind, firstSetup: Boolean, done: () -> Unit = {}) {
+        if (mascotSaving) return
+        mascotSaving = true
+        mascotSaveError = false
+        viewModelScope.launch {
+            try {
+                queue.withLock { settings.saveMascot(kind) }
+                welcomeMascot = firstSetup
+                done()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                mascotSaveError = true
+            } finally {
+                mascotSaving = false
+            }
+        }
     }
 
     fun snooze(id: String, day: LocalDate, done: () -> Unit = {}) = launch("알림을 다시 예약하지 못했어요.") {

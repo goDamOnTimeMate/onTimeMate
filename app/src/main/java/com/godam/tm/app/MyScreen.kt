@@ -44,14 +44,16 @@ internal fun MyScreen(model: AppModel, nav: Navigator) {
         TabTitle("마이")
         Panel(Modifier.padding(horizontal = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                val mascot = prefs.mascot
+                if (mascot != null) MascotImage(mascot, MascotPose.IDLE, Modifier.size(56.dp))
+                else Box(Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
                     Text(prefs.nickname.take(1).ifBlank { "?" }, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary)
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(prefs.nickname, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("나의 대학생활 메이트", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(mascot?.title ?: "나의 대학생활 메이트", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton({ renaming = true }) { Text("이름 변경") }
             }
@@ -64,6 +66,10 @@ internal fun MyScreen(model: AppModel, nav: Navigator) {
         }
         Spacer(Modifier.height(16.dp))
         Panel(Modifier.padding(horizontal = 16.dp)) {
+            TextButton({
+                model.clearMascotError()
+                nav.open(Page.Mascot)
+            }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("캐릭터 변경") }
             MenuRow(Icons.Filled.Settings, "설정", "준비시간 · 알림 · 캘린더", accent = false) { nav.open(Page.Settings) }
             MenuRow(Icons.Filled.Lock, "실행 권한", if (alerts.access.allowed) "알림 허용됨" else "알림 꺼짐",
                 accent = !alerts.access.allowed) { nav.open(Page.Permissions) }
