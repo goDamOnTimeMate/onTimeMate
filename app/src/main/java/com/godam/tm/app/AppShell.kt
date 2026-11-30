@@ -122,6 +122,8 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
     var exitPressedAt by remember(tab, page, registerDay) { mutableLongStateOf(-2000L) }
     BackHandler {
         when {
+            // 알림 상세만 닫을 때는 뒤에 열려 있는 편집이나 등록을 그대로 둔다.
+            page is Page.Detail && page.fromNotification -> nav.back()
             page != null -> request("back")
             tab != Tab.HOME -> nav.select(Tab.HOME)
             else -> {
