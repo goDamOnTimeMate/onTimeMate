@@ -1,7 +1,10 @@
 package com.godam.tm
 
 import android.app.PendingIntent
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Context
+import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import com.godam.tm.alarm.AlarmReceiver
 import com.godam.tm.alarm.SystemAlarmDelivery
@@ -21,19 +24,27 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 class AutoReminderTest {
-    @Test fun oneOffAlarmKeepsItsAutomaticReminderUntilTheNotificationIsDismissed() = runBlocking {
+    @Test fun cardModeKeepsQuickActionsAndItsReminderUntilDismissed() = verifyAlarm(AlarmDisplayMode.CARD)
+
+    @Test fun fullScreenModeKeepsQuickActionsAndItsReminderUntilDismissed() = verifyAlarm(AlarmDisplayMode.FULL_SCREEN)
+
+    private fun verifyAlarm(mode: AlarmDisplayMode) = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val id = UUID.randomUUID().toString()
         val name = "alarm-reminder-$id"
         val settings = SharedPreferenceStore(context, name)
         val delivery = SystemAlarmDelivery(context, settings)
+        val notifications = context.getSystemService(NotificationManager::class.java)
         assumeTrue("The Android test device must allow exact alarms and notifications", delivery.access().allowed)
+        if (mode == AlarmDisplayMode.FULL_SCREEN && Build.VERSION.SDK_INT >= 34) {
+            assumeTrue("The Android test device must allow full screen alarms", notifications.canUseFullScreenIntent())
+        }
         val clock = TestClock(Instant.now())
         val day = LocalDate.now(clock).plusDays(1)
         val plan = DeparturePlan(RouteInput(RoutePlace("집"), RoutePlace("학교"), TravelMode.TRANSIT), 10, TravelEstimate(600))
         val row = Schedule(id = id, title = "단발 알림", date = day, startMinute = 540, endMinute = 600, departure = plan)
         try {
-            settings.save(settings.now().copy(remindAgain = true))
+            settings.save(settings.now().copy(remindAgain = true, alarmDisplayMode = mode))
             ScheduleDatabase(context, "$name.db").use { database ->
                 val services = LocalScheduleServices(database, clock, delivery)
                 services.schedules.save(row, true)
@@ -41,6 +52,14 @@ class AutoReminderTest {
                 clock.now = first.trigger
                 services.deliver(id, first.token)
                 assertEquals(AlarmPhase.DELIVERED, database.alarms().single().phase)
+                val notice = notifications.activeNotifications.single { it.tag == id }.notification
+                assertEquals(mode == AlarmDisplayMode.FULL_SCREEN, notice.fullScreenIntent != null)
+                assertNotNull(notice.contentIntent)
+                assertEquals("지금 출발할 시간이에요!", notice.extras.getString(Notification.EXTRA_TITLE))
+                assertTrue(notice.extras.getString(Notification.EXTRA_TEXT).orEmpty().contains("권장 출발 시각"))
+                assertNotNull(notice.bigContentView)
+                assertEquals(listOf("잠금 해제 후 확인", "5분 후 알림", "지금 출발했어요"),
+                    notice.actions.map { it.title.toString() })
                 assertNotNull(pendingReminder(context, first))
                 assertTrue(services.alerts.complete(id, day))
                 assertNull(pendingReminder(context, first))

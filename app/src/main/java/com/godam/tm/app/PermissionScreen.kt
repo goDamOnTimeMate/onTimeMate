@@ -29,10 +29,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.godam.tm.domain.AlarmDisplayMode
 
 /** 기기에서 지금 허용된 상태. 설정 앱에 다녀올 때마다 다시 읽는다. */
 private data class Grants(val notify: Boolean, val exact: Boolean, val fullScreen: Boolean) {
-    val all get() = notify && exact && fullScreen
+    fun sufficientFor(mode: AlarmDisplayMode) = notify && exact && (mode != AlarmDisplayMode.FULL_SCREEN || fullScreen)
 }
 
 private fun Context.grants(): Grants {
@@ -49,6 +50,7 @@ private fun Context.grants(): Grants {
 @Composable
 internal fun PermissionScreen(model: AppModel, nav: Navigator, tools: @Composable () -> Unit) {
     val context = LocalContext.current
+    val prefs by model.prefs.collectAsState()
     var grants by remember { mutableStateOf(context.grants()) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
@@ -94,7 +96,7 @@ internal fun PermissionScreen(model: AppModel, nav: Navigator, tools: @Composabl
             tools()
         }
         Button(::finish, Modifier.fillMaxWidth().padding(20.dp).height(52.dp)) {
-            Text(if (grants.all) "시작하기" else "나중에 할게요")
+            Text(if (grants.sufficientFor(prefs.alarmDisplayMode)) "시작하기" else "나중에 할게요")
         }
     }
 }
