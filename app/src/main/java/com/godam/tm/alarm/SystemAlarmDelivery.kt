@@ -57,16 +57,15 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
             ?.let { alarms.cancel(it); it.cancel() }
     }
 
-    override fun dismissOccurrence(alarm: DepartureAlarm) {
-        if (activeNotification(alarm.scheduleId, alarm.token) != null) dismiss(alarm.scheduleId)
-    }
-
     private fun detailIntent(id: String, day: LocalDate) = PendingIntent.getActivity(app, id.hashCode() + 1,
         Intent(app, MainActivity::class.java)
             .setData(Uri.Builder().scheme(app.packageName).authority("alarm-detail")
                 .appendPath(id).appendPath(day.toString()).build())
             .putExtra("scheduleId", id).putExtra("day", day.toString())
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    override fun dismissOccurrence(alarm: DepartureAlarm) {
+        if (activeNotification(alarm.scheduleId, alarm.token) != null) dismiss(alarm.scheduleId)
+    }
 
     override fun show(schedule: Schedule, alarm: DepartureAlarm, preparation: PreparationSummary, onlyIfVisible: Boolean) {
         if (onlyIfVisible && activeNotification(schedule.id, alarm.token) == null) return
