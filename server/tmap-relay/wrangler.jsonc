@@ -1,0 +1,9 @@
+{
+  "name": "ontimemate-tmap-relay",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-11-30",
+  "durable_objects": {
+    "bindings": [{ "name": "DAILY_LIMIT", "class_name": "DailyLimit" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyLimit"] }]
+}
