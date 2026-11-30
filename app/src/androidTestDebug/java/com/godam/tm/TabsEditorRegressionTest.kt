@@ -1,6 +1,14 @@
 package com.godam.tm
 
 import android.content.Intent
+import androidx.activity.compose.setContent
+import com.godam.tm.app.AppModel
+import com.godam.tm.app.CalendarScreen
+import com.godam.tm.app.Navigator
+import com.godam.tm.data.GeocoderPlaceSearch
+import com.godam.tm.data.LocalScheduleServices
+import com.godam.tm.data.ScheduleDatabase
+import java.util.UUID
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -68,6 +76,50 @@ class TabsEditorRegressionTest {
             ui.waitUntil(8_000) { ui.onAllNodes(nameField).fetchSemanticsNodes().isNotEmpty() }
             ui.onNode(nameField).assertTextContains(editing.title)
             ui.onNodeWithText("폐기할 제목").assertDoesNotExist()
+        }
+    }
+
+    @Test fun tabAndAddProtectAnEditedSchedule() = withSchedules { editing, _ ->
+        ActivityScenario.launch<MainActivity>(open(editing)).use {
+            seen(editing.title)
+            ui.onNodeWithContentDescription("수정").performClick()
+            replaceTitle("탭 전환 전 초안")
+            ui.onNodeWithText("마이").performClick()
+            seen("계속 작성")
+            ui.onNodeWithText("계속 작성").performClick()
+            seen("탭 전환 전 초안")
+            ui.onNodeWithContentDescription("일정 추가").performClick()
+            seen("버리기")
+            ui.onNodeWithText("버리기").performClick()
+            seen("등록하기")
+            ui.onNodeWithText("탭 전환 전 초안").assertDoesNotExist()
+            assertEquals(editing, runBlocking { app.localSchedules.schedules.load().single { it.id == editing.id } })
+        }
+    }
+
+    @Test fun calendarRetriesFailedReadWithoutShowingAnEmptyDay() {
+        val name = "calendar-retry-${UUID.randomUUID()}.db"
+        val day = LocalDate.now(app.clock)
+        val empty = "이 날은 일정이 없어요. + 버튼으로 바로 등록할 수 있어요."
+        try {
+            ScheduleDatabase(app, name).use { database ->
+                database.writableDatabase.execSQL("ALTER TABLE schedule_exclusions RENAME TO temporarily_missing")
+                ActivityScenario.launch(MainActivity::class.java).use { activity ->
+                    activity.onActivity {
+                        val model = AppModel(LocalScheduleServices(database, app.clock), app.preferences,
+                            GeocoderPlaceSearch(app), app.clock)
+                        val nav = Navigator(open = {}, back = {}, close = {}, select = {}, register = {})
+                        it.setContent { CalendarScreen(model, nav, day, registerWeekly = {}, select = {}) }
+                    }
+                    seen("저장된 일정을 불러오지 못했어요.")
+                    ui.onNodeWithText(empty).assertDoesNotExist()
+                    database.writableDatabase.execSQL("ALTER TABLE temporarily_missing RENAME TO schedule_exclusions")
+                    ui.onNodeWithText("다시 불러오기").performClick()
+                    seen(empty)
+                }
+            }
+        } finally {
+            app.deleteDatabase(name)
         }
     }
 

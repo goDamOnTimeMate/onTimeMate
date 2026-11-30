@@ -63,6 +63,20 @@ internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate,
         TabTitle("캘린더") {
             if (day != today) TextButton({ select(today) }) { Text("오늘") }
         }
+        when (model.calendarLoad) {
+            CalendarLoad.LOADING -> {
+                LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                return@Column
+            }
+            CalendarLoad.FAILED -> {
+                Panel(Modifier.padding(horizontal = 16.dp)) {
+                    Text("저장된 일정을 불러오지 못했어요.")
+                    TextButton(model::load, enabled = !model.busy) { Text("다시 불러오기") }
+                }
+                return@Column
+            }
+            CalendarLoad.READY -> Unit
+        }
         Panel(Modifier.padding(horizontal = 16.dp)) {
             MonthHeader(YearMonth.from(day), move = { months -> select(day.plusMonths(months)) })
             Spacer(Modifier.height(8.dp))

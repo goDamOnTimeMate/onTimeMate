@@ -16,6 +16,8 @@ import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.LocalDate
 
+internal enum class CalendarLoad { LOADING, READY, FAILED }
+
 /** 하단 탭 화면들이 함께 쓰는 상태. 일정 목록은 저장소의 StateFlow를 그대로 구독한다. */
 internal class AppModel(
     private val services: LocalScheduleServices,
@@ -30,6 +32,7 @@ internal class AppModel(
     var preparations by mutableStateOf(PreparationData()); private set
     var tasks by mutableStateOf(emptyList<TaskItem>()); private set
     var draft by mutableStateOf(""); private set
+    var calendarLoad by mutableStateOf(CalendarLoad.LOADING); private set
     var loaded by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     private var failedScheduleId by mutableStateOf<String?>(null)
@@ -45,7 +48,16 @@ internal class AppModel(
     fun today(): LocalDate = LocalDate.now(clock)
 
     fun load() = launch("일정을 불러오지 못했어요. 다시 시도해 주세요.") {
-        services.schedules.load()
+        calendarLoad = CalendarLoad.LOADING
+        try {
+            services.schedules.load()
+            calendarLoad = CalendarLoad.READY
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (failure: Exception) {
+            calendarLoad = CalendarLoad.FAILED
+            throw failure
+        }
         preparations = services.preparations.load()
         tasks = services.tasks.load()
         draft = services.drafts.load()

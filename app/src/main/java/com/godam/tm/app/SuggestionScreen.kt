@@ -18,13 +18,14 @@ import com.godam.tm.domain.suggestionError
  * 받는 주소는 사용자가 메일 앱에서 직접 고른다.
  */
 @Composable
-internal fun SuggestionScreen(model: AppModel, nav: Navigator) {
+internal fun SuggestionScreen(model: AppModel, onDirty: (Boolean) -> Unit, back: () -> Unit) {
     val context = LocalContext.current
     var text by rememberSaveable(model.draft) { mutableStateOf(model.draft) }
     val error = suggestionError(text)
+    SideEffect { onDirty(text != model.draft) }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        PageBar("건의사항", nav.back)
+        PageBar("건의사항", back)
         Column(Modifier.weight(1f).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("쓰면서 불편했던 점이나 있었으면 하는 기능을 적어 주세요. 팀이 다음 버전에 참고할게요.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant)

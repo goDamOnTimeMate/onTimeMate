@@ -15,7 +15,7 @@ import java.util.UUID
 /** + 버튼이나 캘린더의 "추가"로 여는 등록 시트. 캘린더를 보면서 바로 등록한다. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RegisterSheet(model: AppModel, day: LocalDate, weekly: Boolean, close: () -> Unit) {
+internal fun RegisterSheet(model: AppModel, day: LocalDate, weekly: Boolean, onDirty: (Boolean) -> Unit, close: () -> Unit) {
     val prefs by model.prefs.collectAsState()
     val initial = remember(day, weekly) {
         ScheduleForm.blank(day, prefs).let {
@@ -26,6 +26,7 @@ internal fun RegisterSheet(model: AppModel, day: LocalDate, weekly: Boolean, clo
     var form by rememberSaveable(day, weekly, stateSaver = scheduleFormSaver()) { mutableStateOf(initial) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val dirty by rememberUpdatedState(form != initial)
+    SideEffect { onDirty(dirty) }
     val saveError = model.scheduleSaveError(id)
     fun discard() { model.clearScheduleSaveError(id); close() }
     // 처음에는 절반만 올려서 뒤의 캘린더가 보이게 하고, 끌어올리면 전체 입력 칸이 나온다.
