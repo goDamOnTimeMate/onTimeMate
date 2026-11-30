@@ -1,8 +1,20 @@
+import java.net.URI
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val suggestionUrl = providers.gradleProperty("tmSuggestionUrl").orElse("").get()
+if (suggestionUrl.isNotEmpty()) {
+    val endpoint = URI(suggestionUrl)
+    require(endpoint.scheme == "https" && !endpoint.host.isNullOrEmpty() && endpoint.path == "/v1/suggestions" &&
+        endpoint.userInfo == null && endpoint.query == null && endpoint.fragment == null) {
+        "tmSuggestionUrl must be an HTTPS /v1/suggestions endpoint."
+    }
+}
+
 android {
     val measureCalendar = providers.gradleProperty("calendarBenchmark").orNull == "true"
     namespace = "com.godam.tm"
@@ -20,6 +32,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "DATABASE_NAME", "\"schedules.db\"")
         buildConfigField("String", "TM_RELAY_URL", "\"$relayUrl\"")
+        buildConfigField("String", "SUGGESTION_URL", "\"$suggestionUrl\"")
     }
     buildTypes {
         debug { applicationIdSuffix = ".dev" }

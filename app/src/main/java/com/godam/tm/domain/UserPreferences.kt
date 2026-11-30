@@ -10,6 +10,14 @@ enum class NotificationTone(val label: String, val title: String) {
     CONCISE("간결", "출발 시각입니다"),
 }
 
+enum class AlarmDisplayMode(val label: String) {
+    CARD("잠금화면 카드"), FULL_SCREEN("전체 화면 알람"),
+}
+
+enum class AlarmSoundMode(val label: String) {
+    FOLLOW_DEVICE("기기 소리 모드 따름"), PLAY_ALARM("무음·진동에도 알람음"),
+}
+
 data class UserPreferences(
     val departure: DepartureDefaults = DepartureDefaults(20),
     val notificationTone: NotificationTone = NotificationTone.FRIENDLY,
@@ -22,6 +30,8 @@ data class UserPreferences(
     val weekStartsOnSunday: Boolean = true,
     val permissionsShown: Boolean = false,
     val continuousRinging: Boolean = false,
+    val alarmDisplayMode: AlarmDisplayMode = AlarmDisplayMode.FULL_SCREEN,
+    val alarmSoundMode: AlarmSoundMode = AlarmSoundMode.FOLLOW_DEVICE,
 )
 
 interface PreferencesStore {

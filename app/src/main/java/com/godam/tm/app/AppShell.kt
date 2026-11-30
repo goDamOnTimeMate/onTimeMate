@@ -120,6 +120,7 @@ internal fun AppShell(
         }
     }
     fun request(destination: String) {
+        if (page == Page.Suggestion && model.suggestionBusy) return
         if (model.busy && (page != null || registerDay != null)) return
         val losesDraft = if (destination == "back") page?.encode() in dirtyForms else dirtyForms.isNotEmpty()
         if (losesDraft) pendingDestination = destination else go(destination)
@@ -169,7 +170,7 @@ internal fun AppShell(
                             },
                             select = { calendarDay = it.toEpochDay() },
                         )
-                        Tab.TODO -> TodoScreen(model)
+                        Tab.TODO -> TodoScreen(model, LocalDate.ofEpochDay(calendarDay)) { calendarDay = it.toEpochDay() }
                         Tab.MY -> MyScreen(model, nav)
                     }
                     is Page.Detail -> DetailScreen(model, nav, page)

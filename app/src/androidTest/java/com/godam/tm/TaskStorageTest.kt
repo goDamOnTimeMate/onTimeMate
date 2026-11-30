@@ -84,7 +84,7 @@ class TaskStorageTest {
                 it.execSQL("DROP TABLE tasks"); it.execSQL("DROP TABLE suggestion_draft"); it.version = 4
             }
             ScheduleDatabase(app, name).use { db ->
-                assertEquals(6, db.readableDatabase.version)
+                assertEquals(7, db.readableDatabase.version)
                 assertEquals(listOf(row), db.loadAll()); assertEquals(listOf(alarm), db.alarms())
                 assertEquals(listOf(preparation), db.preparations().items); assertTrue(db.preparations().isChecked(preparation.id, day))
                 assertEquals("favorite", db.favorites().single().id)

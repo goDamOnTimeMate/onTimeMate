@@ -10,10 +10,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.widget.RemoteViews
 import com.godam.tm.MainActivity
 import com.godam.tm.R
 import com.godam.tm.data.SharedPreferenceStore
 import com.godam.tm.domain.*
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -37,8 +39,7 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
     override fun replace(alarm: DepartureAlarm) {
         check(access().allowed)
         val fire = AlarmReceiver.intent(app, AlarmReceiver.FIRE, alarm.scheduleId, alarm.day, alarm.token)
-        val show = PendingIntent.getActivity(app, alarm.scheduleId.hashCode(), AlarmActivity.intent(app, alarm.scheduleId, alarm.day),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val show = detailIntent(alarm.scheduleId, alarm.day)
         alarms.setAlarmClock(AlarmManager.AlarmClockInfo(alarm.trigger.toEpochMilli(), show), broadcast(fire, alarm.scheduleId))
     }
 
@@ -56,6 +57,12 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
             ?.let { alarms.cancel(it); it.cancel() }
     }
 
+    private fun detailIntent(id: String, day: LocalDate) = PendingIntent.getActivity(app, id.hashCode() + 1,
+        Intent(app, MainActivity::class.java)
+            .setData(Uri.Builder().scheme(app.packageName).authority("alarm-detail")
+                .appendPath(id).appendPath(day.toString()).build())
+            .putExtra("scheduleId", id).putExtra("day", day.toString())
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     override fun dismissOccurrence(alarm: DepartureAlarm) {
         if (activeNotification(alarm.scheduleId, alarm.token) != null) dismiss(alarm.scheduleId)
     }
@@ -64,36 +71,48 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
         if (onlyIfVisible && activeNotification(schedule.id, alarm.token) == null) return
         val preferences = settings.now()
         val zone = ZoneId.systemDefault()
-        val arrive = DateTimeFormatter.ofPattern("HH:mm").format(arrivalAt(alarm.day, schedule.startMinute, zone).atZone(zone))
-        val open = PendingIntent.getActivity(app, schedule.id.hashCode(), AlarmActivity.intent(app, schedule.id, alarm.day),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val detail = PendingIntent.getActivity(app, schedule.id.hashCode() + 1, Intent(app, MainActivity::class.java)
-            .setData(Uri.Builder().scheme(app.packageName).authority("alarm-detail")
-                .appendPath(schedule.id).appendPath(alarm.day.toString()).build())
-            .putExtra("scheduleId", schedule.id).putExtra("day", alarm.day.toString())
-            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val snooze = broadcast(AlarmReceiver.intent(app, AlarmReceiver.SNOOZE, schedule.id, alarm.day, alarm.token), schedule.id, AlarmReceiver.SNOOZE)
-        val done = broadcast(AlarmReceiver.intent(app, AlarmReceiver.COMPLETE, schedule.id, alarm.day, alarm.token), schedule.id, AlarmReceiver.COMPLETE)
-        val body = buildString {
-            append("${schedule.title} · $arrive 도착")
-            if (schedule.location.isNotBlank()) append(" (${schedule.location})")
-            append("\n").append(preparation.label)
+        val plan = requireNotNull(schedule.departure)
+        val departureTime = DateTimeFormatter.ofPattern("HH:mm").format(alarm.departure.atZone(zone))
+        val fullScreen = preferences.alarmDisplayMode == AlarmDisplayMode.FULL_SCREEN
+        val detail = detailIntent(schedule.id, alarm.day)
+        val snooze = broadcast(AlarmReceiver.intent(app, AlarmReceiver.SNOOZE, schedule.id, alarm.day, alarm.token), schedule.id)
+        val done = broadcast(AlarmReceiver.intent(app, AlarmReceiver.COMPLETE, schedule.id, alarm.day, alarm.token), schedule.id)
+        val compact = RemoteViews(app.packageName, R.layout.notification_departure_compact).apply {
+            setTextViewText(R.id.departure_title, preferences.notificationTone.title)
+            setTextViewText(R.id.departure_summary, "${schedule.title} · 권장 출발 $departureTime")
+        }
+        val expanded = RemoteViews(app.packageName, R.layout.notification_departure_expanded).apply {
+            setTextViewText(R.id.departure_title, preferences.notificationTone.title)
+            setTextViewText(R.id.departure_schedule, schedule.title)
+            setTextViewText(R.id.departure_location, "목적지 · ${schedule.location.ifBlank { "미입력" }}")
+            setTextViewText(R.id.departure_details,
+                "권장 출발 시각 $departureTime · 예상 이동 ${plan.route.mode.label} ${(plan.estimate.seconds + 59) / 60}분")
+            setTextViewText(R.id.departure_preparation, "준비물 · ${preparation.label}")
         }
         val notification = Notification.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(preferences.notificationTone.title)
-            .setContentText(body.lineSequence().first())
-            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setContentText("${schedule.title} · 권장 출발 시각 $departureTime")
+            .setStyle(Notification.DecoratedCustomViewStyle())
+            .setCustomContentView(compact)
+            .setCustomBigContentView(expanded)
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(detail)
-            .setFullScreenIntent(open, true)
+            .addAction(Notification.Action.Builder(null, "잠금 해제 후 확인", detail).build())
+            .addAction(Notification.Action.Builder(null, "5분 후 알림", snooze).build())
+            .addAction(Notification.Action.Builder(null, "지금 출발했어요", done).build())
             .setAutoCancel(true)
             .setOnlyAlertOnce(onlyIfVisible)
             .addExtras(Bundle().apply { putString(ALARM_TOKEN, alarm.token) })
-            .addAction(Notification.Action.Builder(null, "5분 후 알림", snooze).build())
-            .addAction(Notification.Action.Builder(null, "지금 출발했어요", done).build())
-            .build()
+            .apply {
+                if (fullScreen) {
+                    val open = PendingIntent.getActivity(app, schedule.id.hashCode(),
+                        AlarmActivity.intent(app, schedule.id, alarm.day),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                    setFullScreenIntent(open, true)
+                }
+            }.build()
         notifications.notify(schedule.id, NOTIFICATION_ID, notification)
         if (!onlyIfVisible) {
             if (preferences.remindAgain) remindLater(schedule.id, alarm)

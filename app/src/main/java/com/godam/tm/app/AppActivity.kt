@@ -25,7 +25,7 @@ open class AppActivity : ComponentActivity() {
             initializer {
                 val app = application as TmApplication
                 AppModel(app.localSchedules, app.preferences, GeocoderPlaceSearch(app), app.clock,
-                    app.travel, app.network, app.departureRefresh)
+                    app.travel, app.network, app.departureRefresh, app.suggestionSender)
             }
         }
     }

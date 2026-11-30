@@ -30,10 +30,12 @@ class OccurrenceExclusionTest {
             ScheduleDatabase(context, name).use { it.save(series, true) }
             SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use {
                 it.execSQL("DROP TABLE schedule_exclusions")
+                it.execSQL("DROP TABLE suggestion_draft")
+                it.execSQL("CREATE TABLE suggestion_draft (id INTEGER PRIMARY KEY CHECK(id = 1), content TEXT NOT NULL CHECK(length(content) <= 2000))")
                 it.version = 5
             }
             ScheduleDatabase(context, name).use {
-                assertEquals(6, it.readableDatabase.version)
+                assertEquals(7, it.readableDatabase.version)
                 assertEquals(series, it.find(series.id))
                 it.excludeOccurrence(series.id, day)
                 it.excludeOccurrence(series.id, day.plusWeeks(1))

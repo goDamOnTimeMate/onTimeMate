@@ -74,6 +74,11 @@ class SqliteTasks(private val access: DatabaseAccess) : TaskStore {
 }
 
 class SqliteSuggestionDraft(private val access: DatabaseAccess) : SuggestionDraftStore {
-    override suspend fun load() = access.read { suggestionDraft() }
-    override suspend fun save(content: String) = access.write { saveSuggestionDraft(content); suggestionDraft() }
+    override suspend fun load() = state().content
+    override suspend fun save(content: String) = saveState(content).content
+
+    internal suspend fun state() = access.read { suggestionState() }
+    internal suspend fun saveState(content: String) = access.write { saveSuggestionDraft(content); suggestionState() }
+    internal suspend fun queue(content: String) = access.write { queueSuggestion(content) }
+    internal suspend fun acknowledge(requestId: String) = access.write { acknowledgeSuggestion(requestId); suggestionState() }
 }

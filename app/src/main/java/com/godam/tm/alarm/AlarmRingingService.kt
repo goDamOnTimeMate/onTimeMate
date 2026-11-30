@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
@@ -16,11 +17,15 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.godam.tm.R
 import com.godam.tm.TmApplication
 import com.godam.tm.domain.DepartureAlarm
+import com.godam.tm.domain.AlarmSoundMode
 import com.godam.tm.domain.Schedule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +37,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
+internal enum class AlarmOutput { NONE, VIBRATE, SOUND }
+
+internal fun alarmOutput(mode: AlarmSoundMode, ringerMode: Int): AlarmOutput = when {
+    mode == AlarmSoundMode.PLAY_ALARM -> AlarmOutput.SOUND
+    ringerMode == AudioManager.RINGER_MODE_SILENT -> AlarmOutput.NONE
+    ringerMode == AudioManager.RINGER_MODE_VIBRATE -> AlarmOutput.VIBRATE
+    else -> AlarmOutput.SOUND
+}
+
 /** PR #5의 연속 울림. 앱의 알림 회차와 같은 토큰으로 재생을 종료한다. */
 internal class AlarmRingingService : Service() {
     data class RingingAlarm(val scheduleId: String, val day: LocalDate, val token: String, val title: String)
@@ -39,6 +53,7 @@ internal class AlarmRingingService : Service() {
     private val scope = CoroutineScope(Dispatchers.Main)
     private val handler = Handler(Looper.getMainLooper())
     private var player: MediaPlayer? = null
+    private var vibrating = false
     private var playing: RingingAlarm? = null
     private var latestStartId = 0
     private val timeout = Runnable { playing?.let { silence(it.token) } }
@@ -97,6 +112,12 @@ internal class AlarmRingingService : Service() {
     private fun startPlayer(alarm: RingingAlarm) {
         releasePlayer()
         playing = alarm
+        when (alarmOutput((application as TmApplication).preferences.now().alarmSoundMode,
+            getSystemService(AudioManager::class.java).ringerMode)) {
+            AlarmOutput.NONE -> { silence(alarm.token); return }
+            AlarmOutput.VIBRATE -> { startVibration(alarm); return }
+            AlarmOutput.SOUND -> Unit
+        }
         try {
             val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             val media = MediaPlayer()
@@ -127,10 +148,31 @@ internal class AlarmRingingService : Service() {
         }
     }
 
+    private fun startVibration(alarm: RingingAlarm) {
+        try {
+            val vibrator = getSystemService(Vibrator::class.java)
+            if (!vibrator.hasVibrator()) { silence(alarm.token); return }
+            val effect = VibrationEffect.createWaveform(longArrayOf(0, 650, 350), 0)
+            if (Build.VERSION.SDK_INT >= 33) {
+                vibrator.vibrate(effect, VibrationAttributes.Builder().setUsage(VibrationAttributes.USAGE_ALARM).build())
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+            }
+            vibrating = true
+            handler.postDelayed(timeout, MAX_RING_MILLIS)
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "Could not vibrate for alarm", error)
+            silence(alarm.token)
+        }
+    }
+
     private fun releasePlayer() {
         handler.removeCallbacks(timeout)
         player?.release()
         player = null
+        if (vibrating) getSystemService(Vibrator::class.java).cancel()
+        vibrating = false
         playing = null
     }
 
@@ -138,17 +180,18 @@ internal class AlarmRingingService : Service() {
         val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("출발 알람 울리는 중")
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setVisibility(Notification.VISIBILITY_SECRET)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
         if (alarm != null) {
-            val open = PendingIntent.getActivity(this, 0, AlarmActivity.intent(this, alarm.scheduleId, alarm.day), PENDING_FLAGS)
+            val open = PendingIntent.getActivity(this, alarm.scheduleId.hashCode() + 1,
+                AlarmActivity.intent(this, alarm.scheduleId, alarm.day, fullScreen = false), PENDING_FLAGS)
             val stop = Intent(this, AlarmRingingService::class.java).setAction(ACTION_SILENCE)
                 .setData(Uri.Builder().scheme(packageName).authority("silence-alarm").appendPath(alarm.token).build())
                 .putExtra(EXTRA_TOKEN, alarm.token)
             val stopAction = PendingIntent.getService(this, 0, stop, PENDING_FLAGS)
             builder.setContentText(alarm.title).setContentIntent(open)
-                .addAction(Notification.Action.Builder(null, "알람 소리 끄기", stopAction).build())
+                .addAction(Notification.Action.Builder(null, "알람 멈추기", stopAction).build())
         }
         return builder.build()
     }
@@ -172,6 +215,9 @@ internal class AlarmRingingService : Service() {
         val ringing = requested.asStateFlow()
 
         fun ring(context: Context, schedule: Schedule, alarm: DepartureAlarm) {
+            val preferences = (context.applicationContext as TmApplication).preferences.now()
+            if (alarmOutput(preferences.alarmSoundMode,
+                context.getSystemService(AudioManager::class.java).ringerMode) == AlarmOutput.NONE) return
             val next = RingingAlarm(schedule.id, alarm.day, alarm.token, schedule.title)
             val previous = requested.getAndUpdate { next }
             try {

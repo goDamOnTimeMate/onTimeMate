@@ -27,14 +27,20 @@ internal class AppModel(
     private val travel: TravelTimeService,
     private val network: NetworkStatus,
     private val departureRefresh: RefreshNextDeparture,
+    private val suggestionSender: SuggestionSender? = null,
 ) : ViewModel() {
     val rows: StateFlow<List<Schedule>> = services.scheduleRows
     val prefs: StateFlow<UserPreferences> = settings.state
     val alerts get() = services.alerts.state
 
     var preparations by mutableStateOf(PreparationData()); private set
+    var preparationError by mutableStateOf(false); private set
     var tasks by mutableStateOf(emptyList<TaskItem>()); private set
-    var draft by mutableStateOf(""); private set
+    var suggestionDraft by mutableStateOf(SavedSuggestion()); private set
+    var suggestionLoaded by mutableStateOf(false); private set
+    var suggestionBusy by mutableStateOf(false); private set
+    var suggestionMessage by mutableStateOf<String?>(null); private set
+    val hasSuggestionServer get() = suggestionSender != null
     var calendarLoad by mutableStateOf(CalendarLoad.LOADING); private set
     var loaded by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
@@ -94,9 +100,8 @@ internal class AppModel(
             calendarLoad = CalendarLoad.FAILED
             throw failure
         }
-        preparations = services.preparations.load()
+        loadPreparations()
         tasks = services.tasks.load()
-        draft = services.drafts.load()
         services.alerts.restore()
         loaded = true
     }
@@ -118,7 +123,7 @@ internal class AppModel(
 
     fun deleteSchedule(id: String, done: () -> Unit = {}) = launch("일정을 삭제하지 못했어요.") {
         services.schedules.delete(id)
-        preparations = services.preparations.load()
+        loadPreparations()
         tasks = services.tasks.load()
         message = "일정을 삭제했어요."
         done()
@@ -135,8 +140,15 @@ internal class AppModel(
         services.alerts.refreshPreparations()
     }
 
-    fun addTask(name: String, day: LocalDate, scheduleId: String? = null) = launch("할 일을 추가하지 못했어요.") {
+    fun addTask(name: String, day: LocalDate, scheduleId: String? = null, done: () -> Unit = {}) = launch("할 일을 추가하지 못했어요.") {
         tasks = services.tasks.save(TaskItem(day = day, name = name.trim(), scheduleId = scheduleId), true)
+        done()
+    }
+
+    fun editTask(id: String, name: String, day: LocalDate, scheduleId: String?, done: () -> Unit) = launch("할 일을 수정하지 못했어요.") {
+        val current = tasks.first { it.id == id }
+        tasks = services.tasks.save(current.copy(name = name.trim(), day = day, scheduleId = scheduleId), false)
+        done()
     }
 
     fun toggleTask(task: TaskItem) = launch("할 일 상태를 바꾸지 못했어요.") {
@@ -147,9 +159,50 @@ internal class AppModel(
         tasks = services.tasks.delete(task.id)
     }
 
-    fun saveDraft(content: String, done: () -> Unit = {}) = launch("건의 내용을 저장하지 못했어요.") {
-        draft = services.drafts.save(content)
+    fun loadSuggestion() = changeSuggestion("건의 내용을 불러오지 못했어요.") {
+        suggestionDraft = services.drafts.state()
+        suggestionLoaded = true
+    }
+
+    fun saveDraft(content: String, done: () -> Unit = {}) = changeSuggestion("건의 내용을 저장하지 못했어요.") {
+        suggestionDraft = services.drafts.saveState(content)
+        suggestionMessage = "임시 저장했어요."
         done()
+    }
+
+    fun submitSuggestion(content: String, online: Boolean) = changeSuggestion("건의 제출 상태를 저장하지 못했어요.") {
+        val queued = services.drafts.queue(content.trim())
+        suggestionDraft = queued
+        val sender = suggestionSender
+        if (!online || sender == null) return@changeSuggestion
+        val id = checkNotNull(queued.requestId)
+        try {
+            sender.submit(id, queued.content)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            suggestionMessage = "접수 결과를 확인할 수 없어요."
+            return@changeSuggestion
+        }
+        suggestionDraft = services.drafts.acknowledge(id)
+        suggestionMessage = "건의사항을 접수했어요."
+    }
+
+    private fun changeSuggestion(failure: String, action: suspend () -> Unit) {
+        if (suggestionBusy) return
+        suggestionBusy = true
+        suggestionMessage = null
+        viewModelScope.launch {
+            try {
+                action()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                suggestionMessage = failure
+            } finally {
+                suggestionBusy = false
+            }
+        }
     }
 
     fun updatePrefs(change: (UserPreferences) -> UserPreferences) = launch("설정을 저장하지 못했어요.") {
@@ -184,7 +237,7 @@ internal class AppModel(
      */
     fun refresh() = launch("최신 상태를 불러오지 못했어요.") {
         if (!loaded) return@launch
-        preparations = services.preparations.load()
+        loadPreparations()
         tasks = services.tasks.load()
         services.alerts.restore()
     }
@@ -202,6 +255,19 @@ internal class AppModel(
             catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) { onFailure(failure) }
             finally { running--; busy = running > 0 }
+        }
+    }
+
+    fun retryPreparations() = launch("준비물을 불러오지 못했어요.") { loadPreparations() }
+
+    private suspend fun loadPreparations() {
+        try {
+            preparations = services.preparations.load()
+            preparationError = false
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            preparationError = true
         }
     }
 
