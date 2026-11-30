@@ -92,6 +92,10 @@ internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, model: 
     fun requestLookup(force: Boolean) {
         recentResult = null
         lookupProblem = null
+        if (RouteInput(form.origin, form.place, form.mode).resolve(model.clock.instant()) == null) {
+            lookupProblem = "출발지와 도착지를 검색해 좌표가 있는 결과를 선택해 주세요."
+            return
+        }
         model.lookupTravel(form, force) { result ->
             when (result) {
                 is TravelLookup.Ready -> {
