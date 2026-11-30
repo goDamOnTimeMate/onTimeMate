@@ -22,6 +22,12 @@ internal fun scheduleFormSaver(original: Schedule? = null) = Saver<ScheduleForm,
             putString("origin", form.origin.toJson().toString())
             putString("mode", form.mode.name)
             putString("travel", form.travelMinutes)
+            form.lookedUpEstimate?.let {
+                putLong("lookupSeconds", it.seconds)
+                it.fetchedAt?.let { time -> putLong("lookupAt", time.toEpochMilli()) }
+                putBoolean("lookupCache", it.fromCache)
+            }
+            putString("lookupKey", form.lookedUpRoute?.resolve(java.time.Instant.now())?.cacheKey())
             putString("prep", form.prepMinutes)
             putStringArrayList("items", ArrayList(form.items))
             putString("itemInput", form.itemInput)
@@ -44,6 +50,16 @@ internal fun scheduleFormSaver(original: Schedule? = null) = Saver<ScheduleForm,
             itemInput = state.getString("itemInput").orEmpty(),
             alertEnabled = state.getBoolean("alert"),
             original = original,
+            lookedUpEstimate = state.getLong("lookupSeconds").takeIf { it > 0 }?.let { seconds ->
+                com.godam.tm.domain.TravelEstimate(seconds,
+                    state.getLong("lookupAt").takeIf { it > 0 }?.let(java.time.Instant::ofEpochMilli),
+                    state.getBoolean("lookupCache"))
+            },
+            lookedUpRoute = com.godam.tm.domain.RouteInput(
+                JSONObject(state.getString("origin").orEmpty()).readPlace(),
+                JSONObject(state.getString("place").orEmpty()).readPlace(),
+                TravelMode.valueOf(checkNotNull(state.getString("mode"))))
+                .takeIf { it.resolve(java.time.Instant.now())?.cacheKey() == state.getString("lookupKey") },
         )
     },
 )

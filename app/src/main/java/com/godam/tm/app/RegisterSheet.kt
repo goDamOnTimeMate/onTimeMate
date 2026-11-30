@@ -40,7 +40,7 @@ internal fun RegisterSheet(model: AppModel, day: LocalDate, close: () -> Unit) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("일정 등록", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            ScheduleFormFields(form, model.places, enabled = !model.busy, edit = {
+            ScheduleFormFields(form, model.places, model, enabled = !model.busy, edit = {
                 form = it
                 model.clearScheduleSaveError(id)
             }, showItems = true)

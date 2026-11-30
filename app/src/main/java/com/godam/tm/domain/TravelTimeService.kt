@@ -16,6 +16,12 @@ class TravelTimeService(
     private val cache: EstimateCache,
     private val clock: Clock,
 ) {
+    suspend fun recent(query: RouteQuery): TravelEstimate? {
+        val now = clock.instant()
+        return optionalCache { cache.recent(query, now) }
+            ?.takeIf { it.recent(now) }?.copy(fromCache = true)
+    }
+
     suspend fun fresh(query: RouteQuery): TravelEstimate {
         val estimate = TravelEstimate(source.seconds(query), clock.instant())
         currentCoroutineContext().ensureActive()
@@ -33,10 +39,7 @@ class TravelTimeService(
                 (failure as? RouteFailure)?.problem ?: RouteProblem.UNAVAILABLE
             }
         } else null
-        val now = clock.instant()
-        val recent = optionalCache { cache.recent(query, now) }
-            ?.takeIf { it.recent(now) }?.copy(fromCache = true)
-        return TravelLookup.Unavailable(problem, recent)
+        return TravelLookup.Unavailable(problem, recent(query))
     }
 
     private suspend fun <T> optionalCache(work: suspend () -> T): T? = try {

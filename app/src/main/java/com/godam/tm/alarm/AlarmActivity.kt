@@ -49,7 +49,8 @@ class AlarmActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val app = application as TmApplication
-                AppModel(app.localSchedules, app.preferences, GeocoderPlaceSearch(app), app.clock)
+                AppModel(app.localSchedules, app.preferences, GeocoderPlaceSearch(app), app.clock,
+                    app.travel, app.network, app.departureRefresh)
             }
         }
     }

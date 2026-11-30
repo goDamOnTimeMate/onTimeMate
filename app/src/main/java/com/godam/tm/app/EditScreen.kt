@@ -50,7 +50,7 @@ internal fun EditScreen(model: AppModel, id: String, close: () -> Unit, saved: (
                 Text("매주 반복되는 일정이라 모든 날짜에 함께 적용돼요.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            ScheduleFormFields(form, model.places, enabled = !model.busy, edit = {
+            ScheduleFormFields(form, model.places, model, enabled = !model.busy, edit = {
                 form = it
                 model.clearScheduleSaveError(id)
             }, showItems = true)
