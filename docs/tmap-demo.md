@@ -7,14 +7,14 @@
 이미 배포한 Worker가 살아 있다면 SK Open API 가입·Wrangler 로그인·Secret 등록을 반복할 필요가 없습니다.
 
 1. Cloudflare 대시보드의 **Workers 및 Pages → `ontimemate-tmap-relay`**에서 Worker 전체 `https://...workers.dev` 주소를 확인합니다. `https://<계정 하위 도메인>.workers.dev`만으로는 앱 주소가 아닙니다.
-2. PowerShell에서 `Invoke-RestMethod '<Worker 전체 HTTPS 주소>/health'`를 실행해 `ok : True`를 확인합니다. Worker를 꺼두었다면 다시 활성화합니다.
+2. PowerShell에서 `Invoke-RestMethod '[중계링크로 수정]/health'`를 실행해 `ok : True`를 확인합니다. Worker를 꺼두었다면 다시 활성화합니다.
 3. 저장소 루트에서 아래 **공통 빌드·설치** 절차를 실행합니다. Android Studio의 일반 Run으로 다시 빌드하면 중계 주소가 빠질 수 있습니다.
 
 키를 바꾸었거나 새 Worker를 배포해야 할 때만 아래 팀원용 자체 중계 절차를 사용합니다.
 
 ## 팀원이 처음 따라 할 때
 
-**팀의 기존 중계를 공유하는 경우:** 중계 관리자로부터 Worker 전체 HTTPS 주소를 받아 `/health`를 확인한 뒤 아래 공통 절차로 빌드합니다. TMAP 키나 Cloudflare 로그인 정보를 받을 필요가 없습니다. 모든 사용자가 같은 일일 호출 한도를 공유하며, 관리자가 Worker를 끄면 조회가 중단됩니다.
+**팀의 기존 중계를 공유하는 경우:** 중계 관리자로부터 Worker 전체 HTTPS 주소를 받아 아래 명령의 `[중계링크로 수정]`을 그 주소로 바꿉니다. `/health`를 확인한 뒤 공통 절차로 빌드합니다. TMAP 키나 Cloudflare 로그인 정보를 받을 필요가 없습니다. 모든 사용자가 같은 일일 호출 한도를 공유하며, 관리자가 Worker를 끄면 조회가 중단됩니다.
 
 **각자 중계를 배포하는 경우:** [SK Open API](https://openapi.sk.com/)에서 TMAP 앱을 등록하고 **TMAP 대중교통 Free**와 **기본 TMAP Free** 상품을 그 앱에 연결합니다. 같은 앱에 두 상품을 연결했다면 앱키 하나를 두 Secret에 등록할 수 있습니다. 발급 절차는 `test1`의 [API_SETUP](https://github.com/g2man2/test1/blob/main/docs/API_SETUP.md)을 참고합니다. Cloudflare Workers Free 계정을 준비하고 PowerShell에서 실행합니다.
 
@@ -32,11 +32,11 @@ npx wrangler secret put TMAP_APP_KEY
 
 ## 공통: Windows PowerShell에서 앱 빌드·설치
 
-저장소 루트에서 실행합니다. 입력하는 주소는 `https://<Worker 이름>.<계정 하위 도메인>.workers.dev` 형태이며 끝의 `/`와 `/health`는 빼고 입력합니다.
+저장소 루트에서 실행합니다. `[중계링크로 수정]` 전체를 `https://<Worker 이름>.<계정 하위 도메인>.workers.dev` 형태의 주소로 바꿉니다. 끝의 `/`와 `/health`는 넣지 않습니다.
 
 ```powershell
-$relayUrl = Read-Host 'Worker 전체 HTTPS 주소'
-.\gradlew.bat :app:assembleDebug "-PtmRelayUrl=$relayUrl"
+Invoke-RestMethod '[중계링크로 수정]/health'
+.\gradlew.bat :app:assembleDebug '-PtmRelayUrl=[중계링크로 수정]'
 ```
 
 `BUILD SUCCESSFUL`이 나오면 `app\build\outputs\apk\debug\app-debug.apk`가 생성됩니다. Android 기기의 USB 디버깅을 켜고 연결한 뒤 설치합니다. `adb`가 PowerShell에서 인식되지 않으면 Android SDK의 `platform-tools` 아래 실행 파일을 직접 지정합니다.
