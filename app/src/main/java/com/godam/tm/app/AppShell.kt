@@ -33,7 +33,13 @@ internal class Navigator(
 )
 
 @Composable
-internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Unit, permissionTools: @Composable () -> Unit) {
+internal fun AppShell(
+    model: AppModel,
+    link: DetailLink?,
+    consumeLink: () -> Unit,
+    permissionTools: @Composable () -> Unit,
+    lookup: DepartureLookupUi = DepartureLookupUi.Saved,
+) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var stack by rememberSaveable(stateSaver = PageStackSaver) { mutableStateOf(emptyList<Page>()) }
     var calendarDay by rememberSaveable { mutableLongStateOf(model.today().toEpochDay()) }
@@ -159,7 +165,7 @@ internal fun AppShell(model: AppModel, link: DetailLink?, consumeLink: () -> Uni
             holder.SaveableStateProvider(page?.encode() ?: tab.name) {
                 when (page) {
                     null -> when (tab) {
-                        Tab.HOME -> HomeScreen(model, nav)
+                        Tab.HOME -> HomeScreen(model, nav, lookup)
                         Tab.CALENDAR -> CalendarScreen(model, nav, LocalDate.ofEpochDay(calendarDay),
                             registerWeekly = {
                                 registerWeekly = true
@@ -219,6 +225,10 @@ private fun RowScope.TabItem(tab: Tab, icon: ImageVector, current: Tab, select: 
         onClick = { select(tab) },
         icon = { Icon(icon, contentDescription = null) },
         label = { Text(tab.label) },
-        colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer),
+        colors = NavigationBarItemDefaults.colors(
+            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
     )
 }
