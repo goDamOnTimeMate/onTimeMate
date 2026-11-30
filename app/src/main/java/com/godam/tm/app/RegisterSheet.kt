@@ -40,11 +40,15 @@ internal fun RegisterSheet(model: AppModel, day: LocalDate, close: () -> Unit) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("일정 등록", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            saveError?.let {
+                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.errorContainer) {
+                    Text(it, Modifier.fillMaxWidth().padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer)
+                }
+            }
             ScheduleFormFields(form, model.places, enabled = !model.busy, edit = {
                 form = it
                 model.clearScheduleSaveError(id)
             }, showItems = true)
-            saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button({ model.saveSchedule(form.toSchedule(id), isNew = true, items = form.items) { close() } },
                 Modifier.fillMaxWidth().height(52.dp), enabled = !model.busy && form.error() == null) {
                 Text(if (model.busy) "저장하는 중…" else if (saveError != null) "다시 저장" else "등록하기")

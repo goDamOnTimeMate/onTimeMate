@@ -102,7 +102,7 @@ internal fun MenuRow(icon: ImageVector?, title: String, detail: String? = null, 
         }
         Text(title, Modifier.weight(1f), fontWeight = FontWeight.Medium, maxLines = 1)
         if (trailing != null) trailing() else {
-            // 설정값은 주황으로 강조하고, 마이 메뉴의 설명은 회색으로 둔다.
+            // 설정값은 테마 강조색으로 표시하고, 마이 메뉴의 설명은 회색으로 둔다.
             detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1,
                 color = if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)

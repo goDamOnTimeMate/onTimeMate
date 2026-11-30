@@ -156,6 +156,10 @@ private fun RowScope.TabItem(tab: Tab, icon: ImageVector, current: Tab, select: 
         onClick = { select(tab) },
         icon = { Icon(icon, contentDescription = null) },
         label = { Text(tab.label) },
-        colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer),
+        colors = NavigationBarItemDefaults.colors(
+            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
     )
 }

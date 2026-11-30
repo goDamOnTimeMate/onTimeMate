@@ -1,6 +1,5 @@
 package com.godam.tm.app
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -9,7 +8,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -40,22 +38,22 @@ internal fun HomeScreen(model: AppModel, nav: Navigator) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
-                Text("onTimeMate", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                Text(fullDayLabel(today), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            OfflineNotice("저장된 값 사용 중")
+            BrandHeader()
         }
         item {
             if (!model.loaded) {
-                Panel { if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else TextButton(model::load) { Text("다시 불러오기") } }
+                if (model.busy) StateRows("일정을 불러오는 중")
+                else InlineProblem("저장된 일정을 불러오지 못했어요.", "다시 불러오기", model::load)
             } else if (next == null) {
-                Panel {
-                    Text("다가오는 일정이 없어요", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    Text("수업이나 약속을 등록하면 출발할 시간을 알려 드릴게요.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(12.dp))
-                    Button({ nav.register(today) }) { Text("일정 등록하기") }
+                Panel(color = MaterialTheme.colorScheme.primaryContainer) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        MateIllustration()
+                        Text("다음 일정이 없어요", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("일정을 등록하면 권장 출발 시각을 계산해 드려요.", style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(8.dp))
+                        Button({ nav.register(today) }, Modifier.fillMaxWidth()) { Text("＋ 일정 등록") }
+                    }
                 }
             } else NextCard(model, next, now, today) { nav.open(Page.Detail(next.schedule.id, next.day)) }
         }
@@ -68,6 +66,9 @@ internal fun HomeScreen(model: AppModel, nav: Navigator) {
         items(todayRows, key = { "today-" + it.schedule.id }) { occurrence ->
             val past = occurrence.arrival(zone) <= now
             TodayRow(occurrence, past) { nav.open(Page.Detail(occurrence.schedule.id, occurrence.day)) }
+        }
+        if (next != null) item {
+            Button({ nav.register(today) }, Modifier.fillMaxWidth()) { Text("＋ 일정 빠른 등록") }
         }
         item {
             SectionHeader("할 일", Modifier.padding(top = 12.dp)) {
@@ -99,76 +100,50 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
     val alerts by model.alerts.collectAsState()
     val departed = alerts.entries.any { it.scheduleId == schedule.id && it.day == next.day && it.phase == AlarmPhase.DEPARTED }
 
-    Panel(Modifier.clickable(onClick = open)) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(4.dp).height(22.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
-                    Spacer(Modifier.width(8.dp))
-                    Text(schedule.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Spacer(Modifier.height(6.dp))
-                Text("${dayLabel(next.day, today)} ${timeLabel(schedule.startMinute)} 도착", style = MaterialTheme.typography.bodyLarge)
-                if (schedule.location.isNotBlank()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Place, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(schedule.location, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val colors = MaterialTheme.colorScheme
+    Panel(Modifier.clickable(onClick = open), color = colors.primaryContainer) {
+        Text(schedule.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("${dayLabel(next.day, today)} ${timeLabel(schedule.startMinute)}", style = MaterialTheme.typography.bodyMedium)
+        if (schedule.location.isNotBlank()) Text(schedule.location, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(8.dp))
+        if (prepare != null && leave != null && plan != null) {
+            Surface(shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerLowest) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1.25f)) {
+                        Text("권장 출발 시각", style = MaterialTheme.typography.labelMedium)
+                        Text(clockFormat.format(prepare.atZone(zone)), style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold, color = colors.onPrimaryContainer)
+                    }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(if (departed) "출발 완료 · 도착까지" else "출발까지", style = MaterialTheme.typography.labelMedium)
+                        val target = if (departed) next.arrival(zone) else prepare
+                        Text(if (!departed && !now.isBefore(target)) "지금 출발" else remainingLabel(now, target),
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                 }
             }
-            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 12.dp)) {
-                val target = leave ?: next.arrival(zone)
-                val late = leave != null && leave <= now
-                if (departed) {
-                    // 이미 "지금 출발했어요"를 눌렀다면 남은 시간 대신 도착 시각까지 남은 시간을 차분하게 보여 준다.
-                    Text("출발 완료", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
-                    Text("도착까지 ${remainingLabel(now, next.arrival(zone))}", fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.tertiary, maxLines = 1)
-                } else {
-                    Text(if (leave != null) "출발까지" else "도착까지", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(if (late) "지금!" else remainingLabel(now, target), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
-                        color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, maxLines = 1)
+            Text("이동 시작 ${clockFormat.format(leave.atZone(zone))} · ${plan.route.mode.label} ${minutesLabel((plan.estimate.seconds + 59) / 60)}",
+                Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
+        } else Text("이동 시간을 입력하면 권장 출발 시각을 볼 수 있어요.", style = MaterialTheme.typography.bodySmall)
+        if (model.preparationError) {
+            InlineProblem("준비물을 불러오지 못했어요.", "다시 불러오기", model::retryPreparations)
+        } else {
+            Box {
+                Surface(onClick = { checklistOpen = true }, shape = MaterialTheme.shapes.small, color = colors.surfaceContainerLowest) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("준비물 체크", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        Text(summary.percent?.let { "${summary.total}개 중 ${summary.completed}개 · 준비도 ${it}%" } ?: summary.label,
+                            style = MaterialTheme.typography.labelMedium)
+                        Icon(Icons.Filled.KeyboardArrowDown, null)
+                    }
                 }
-            }
-        }
-        // 출발·준비 시각은 오른쪽 숫자에 밀려 줄바꿈되지 않도록 카드 전체 폭을 쓴다.
-        if (plan != null && leave != null && prepare != null) {
-            Spacer(Modifier.height(10.dp))
-            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primaryContainer) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    Text("${clockFormat.format(leave.atZone(zone))} 출발 · ${clockFormat.format(prepare.atZone(zone))}부터 준비",
-                        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("${plan.route.mode.label} ${minutesLabel((plan.estimate.seconds + 59) / 60)} · 준비 ${plan.preparationMinutes}분",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-            }
-        }
-        if (plan == null) {
-            Spacer(Modifier.height(8.dp))
-            Text("이동 시간을 넣으면 출발 알림을 받을 수 있어요.", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        HorizontalDivider(Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
-        Row(Modifier.fillMaxWidth().clickable { checklistOpen = !checklistOpen }.padding(vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("준비물 체크", fontWeight = FontWeight.SemiBold)
-            Icon(if (checklistOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
-            if ((summary.remaining ?: 0) > 0) {
-                Text("!", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-            }
-            Spacer(Modifier.weight(1f))
-            Text(summary.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        AnimatedVisibility(checklistOpen) {
-            Column {
-                if (items.isEmpty()) EmptyNote("일정 수정에서 챙길 물건을 추가해 보세요.")
-                items.forEach { item ->
-                    Row(Modifier.fillMaxWidth().clickable { model.togglePreparation(item, next.day) },
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(model.preparations.isChecked(item.id, next.day), { model.togglePreparation(item, next.day) })
-                        Text(item.name)
+                DropdownMenu(expanded = checklistOpen, onDismissRequest = { checklistOpen = false }) {
+                    Text("준비물 확인", Modifier.padding(horizontal = 16.dp), fontWeight = FontWeight.Bold)
+                    if (items.isEmpty()) Text(summary.label, Modifier.padding(16.dp))
+                    items.forEach { item ->
+                        DropdownMenuItem(text = { Text(item.name) }, leadingIcon = {
+                            Checkbox(model.preparations.isChecked(item.id, next.day), null)
+                        }, onClick = { model.togglePreparation(item, next.day) })
                     }
                 }
             }
@@ -183,6 +158,8 @@ private fun TodayRow(occurrence: Occurrence, past: Boolean, open: () -> Unit) {
     Surface(Modifier.fillMaxWidth().clickable(onClick = open), shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape))
+            Spacer(Modifier.width(8.dp))
             Text(timeLabel(schedule.startMinute), fontWeight = FontWeight.Bold,
                 color = if (past) faded else MaterialTheme.colorScheme.primary, modifier = Modifier.width(56.dp))
             Column(Modifier.weight(1f)) {

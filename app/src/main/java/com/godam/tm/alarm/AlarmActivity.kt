@@ -1,5 +1,11 @@
 package com.godam.tm.alarm
 
+import android.app.KeyguardManager
+import androidx.compose.ui.platform.LocalContext
+import com.godam.tm.MainActivity
+import com.godam.tm.app.MateIllustration
+import com.godam.tm.app.OfflineNotice
+import com.godam.tm.app.Panel
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -33,7 +39,6 @@ import com.godam.tm.app.minutesLabel
 import com.godam.tm.data.GeocoderPlaceSearch
 import com.godam.tm.domain.timeLabel
 import com.godam.tm.scheduleDetailLink
-import com.godam.tm.ui.Coral
 import com.godam.tm.ui.TmTheme
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -64,7 +69,7 @@ class AlarmActivity : ComponentActivity() {
             TmTheme {
                 target?.let { shown ->
                     key(shown) {
-                        AlarmScreen(model, shown.id, shown.date) {
+                        AlarmScreen(model, shown.id, shown.date, openDetail = { unlockDetail(shown) }) {
                             if (target == shown) finish()
                         }
                     }
@@ -79,6 +84,21 @@ class AlarmActivity : ComponentActivity() {
         setIntent(intent)
         if (target != incoming) model.message = null
         target = incoming
+    }
+
+    private fun unlockDetail(link: DetailLink) {
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        fun open() {
+            if (isFinishing || isDestroyed || target != link) return
+            startActivity(Intent(this, MainActivity::class.java)
+                .putExtra("scheduleId", link.id).putExtra("day", link.date.toString())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            finish()
+        }
+        if (!keyguard.isKeyguardLocked) open()
+        else keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+            override fun onDismissSucceeded() = open()
+        })
     }
 
     private fun showOverLockScreen() {
@@ -106,48 +126,51 @@ class AlarmActivity : ComponentActivity() {
 private val clock = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
-private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, close: () -> Unit) {
+private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, openDetail: () -> Unit, close: () -> Unit) {
     val rows by model.rows.collectAsState()
     val schedule = rows.find { it.id == id }
     val now by produceState(model.clock.instant()) { while (true) { delay(1_000); value = model.clock.instant() } }
     val zone = model.clock.zone
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().systemBarsPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(24.dp))
-            Text(clock.format(now.atZone(zone)), fontSize = 64.sp, fontWeight = FontWeight.Bold)
+    val keyguard = LocalContext.current.getSystemService(KeyguardManager::class.java)
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxSize(), color = colors.primaryContainer) {
+        Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(clock.format(now.atZone(zone)), fontSize = 60.sp, fontWeight = FontWeight.Light)
+            Text(now.atZone(zone).format(DateTimeFormatter.ofPattern("M월 d일 (E)", java.util.Locale.KOREAN)))
             if (schedule == null) {
-                Text(if (model.loaded) "삭제된 일정이에요." else "일정을 불러오는 중이에요…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.weight(1f))
-                Button(close, Modifier.fillMaxWidth()) { Text("닫기") }
+                Text(if (model.loaded) "삭제된 일정이에요." else "일정을 불러오는 중이에요…")
+                TextButton(close) { Text("닫기") }
                 return@Column
             }
-            val occurrence = Occurrence(schedule, day)
-            val plan = schedule.departure
-            Text("준비를 시작할 시간이에요", color = Coral, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(20.dp))
-            Text(schedule.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text("${timeLabel(schedule.startMinute)}까지 ${schedule.location.ifBlank { "도착" }}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (plan != null) {
-                val leave = occurrence.leaveAt(zone)
-                Text("${leave?.atZone(zone)?.let(clock::format)} 출발 · ${plan.route.mode.label} ${minutesLabel((plan.estimate.seconds + 59) / 60)}",
-                    fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
-            }
-            Spacer(Modifier.height(24.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                // 저장이 끝난 뒤에 닫아야 화면과 함께 작업이 취소되지 않는다.
-                OutlinedButton({ model.snooze(id, day, close) }, Modifier.weight(1f).height(56.dp), enabled = !model.busy) {
-                    Text("5분 후 알림")
+            Panel {
+                Text("onTimeMate", style = MaterialTheme.typography.labelLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("지금 출발할 시간이에요!", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(schedule.title, fontWeight = FontWeight.SemiBold)
+                        Occurrence(schedule, day).prepareAt(zone)?.let { Text("권장 출발 시각 ${clock.format(it.atZone(zone))}") }
+                    }
+                    MateIllustration()
                 }
-                Button({ model.complete(id, day, close) }, Modifier.weight(1f).height(56.dp), enabled = !model.busy) {
-                    Text("지금 출발했어요")
+                Surface(color = colors.primaryContainer, shape = MaterialTheme.shapes.small) {
+                    Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                        Text(schedule.location.ifBlank { "도착 ${timeLabel(schedule.startMinute)}" })
+                        val summary = if (model.preparationError) "준비물 확인 필요" else model.preparations.summary(id, day).label
+                        val travel = schedule.departure?.let { "예상 이동 ${minutesLabel((it.estimate.seconds + 59) / 60)} · " }.orEmpty()
+                        Text(travel + summary, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
+                Button(openDetail, Modifier.fillMaxWidth()) { Text(if (keyguard.isKeyguardLocked) "잠금 해제 후 확인" else "출발 확인") }
             }
-            model.message?.let { message ->
-                Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+            OfflineNotice("예약된 로컬 알림")
+            if (!keyguard.isKeyguardLocked) {
+                Button({ model.complete(id, day, close) }, Modifier.fillMaxWidth(), enabled = !model.busy) { Text("지금 출발했어요") }
+                OutlinedButton({ model.snooze(id, day, close) }, Modifier.fillMaxWidth(), enabled = !model.busy) { Text("5분 후 알림") }
+                if (!model.preparationError) Checklist(model, id, day, Modifier)
             }
-            Spacer(Modifier.height(24.dp))
-            Checklist(model, id, day, Modifier.weight(1f, fill = false))
+            model.message?.let { Text(it, color = colors.error) }
         }
     }
 }
@@ -157,7 +180,7 @@ private fun Checklist(model: AppModel, id: String, day: LocalDate, modifier: Mod
     val items = model.preparations.forSchedule(id)
     val summary = model.preparations.summary(id, day)
     Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("준비물", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text(summary.label, style = MaterialTheme.typography.bodySmall,
