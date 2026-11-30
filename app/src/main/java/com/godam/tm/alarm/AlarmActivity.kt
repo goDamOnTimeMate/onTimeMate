@@ -27,6 +27,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.godam.tm.TmApplication
 import com.godam.tm.DetailLink
 import com.godam.tm.app.AppModel
+import com.godam.tm.app.InlineProblem
 import com.godam.tm.app.MateIllustration
 import com.godam.tm.app.Occurrence
 import com.godam.tm.app.OfflineNotice
@@ -147,7 +148,7 @@ private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, close: () -
                     Column(Modifier.fillMaxWidth().padding(10.dp)) {
                         Text("${timeLabel(schedule.startMinute)}까지 ${schedule.location.ifBlank { "도착" }}")
                         occurrence.leaveAt(zone)?.let { Text("${clock.format(it.atZone(zone))} 출발") }
-                        val summary = model.preparations.summary(id, day).label
+                        val summary = if (model.preparationError) "준비물 상태 확인 필요" else model.preparations.summary(id, day).label
                         val travel = schedule.departure?.let { "예상 이동 ${minutesLabel((it.estimate.seconds + 59) / 60)} · " }.orEmpty()
                         Text(travel + summary, style = MaterialTheme.typography.bodySmall)
                     }
@@ -161,7 +162,11 @@ private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, close: () -
                 TextButton(onClick = { AlarmRingingService.silence(playing.token) }) { Text("알람 멈추기") }
             }
             model.message?.let { Text(it, color = colors.error) }
-            Checklist(model, id, day, Modifier)
+            if (model.preparationError) {
+                InlineProblem("준비물 상태 확인 필요", "준비물 다시 읽기", model::retryPreparations)
+            } else {
+                Checklist(model, id, day, Modifier)
+            }
         }
     }
 }

@@ -36,7 +36,7 @@ class AlarmStorageTest {
             }
             val record = DepartureAlarm("v2", day, now.plusSeconds(60), now.plusSeconds(60), phase = AlarmPhase.DEPARTED)
             ScheduleDatabase(app, name).use { db ->
-                assertEquals(6, db.readableDatabase.version)
+                assertEquals(7, db.readableDatabase.version)
                 val row = db.loadAll().single()
                 assertEquals("기존 강의", row.title)
                 assertEquals(plan, row.departure)

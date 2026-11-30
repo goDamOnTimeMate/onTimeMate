@@ -22,6 +22,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicBoolean
 
 class PreparationFailureHomeTest {
     @get:Rule val ui = createAndroidComposeRule<DemoActivity>()
@@ -33,10 +34,10 @@ class PreparationFailureHomeTest {
         val database = ScheduleDatabase(context, name)
         val clock = Clock.fixed(Instant.parse("2026-11-30T00:00:00Z"), ZoneId.of("Asia/Seoul"))
         val realPreparations = SqlitePreparations(DatabaseAccess(database))
-        var failRead = true
+        val failRead = AtomicBoolean(true)
         val failingPreparations = object : PreparationStore by realPreparations {
             override suspend fun load(): PreparationData {
-                if (failRead) throw IOException("test preparation read failure")
+                if (failRead.get()) throw IOException("test preparation read failure")
                 return realPreparations.load()
             }
         }
@@ -58,13 +59,16 @@ class PreparationFailureHomeTest {
             }
         }
         ui.waitUntil(5000) { model.loaded && model.preparationError && model.rows.value.isNotEmpty() }
+        ui.onNodeWithText("08:40").assertExists()
         ui.onNodeWithText("이동 시작 09:00", substring = true).assertExists()
         ui.onNodeWithText("준비물 상태 확인 필요", substring = true).assertExists()
         ui.onNodeWithText("준비물 체크", useUnmergedTree = true).performClick()
-        failRead = false
+        failRead.set(false)
         ui.onNodeWithText("준비물 다시 읽기", useUnmergedTree = true).performClick()
         ui.waitUntil(5000) { !model.preparationError }
+        ui.onNodeWithText("08:40").assertExists()
         ui.onNodeWithText("이동 시작 09:00", substring = true).assertExists()
+        ui.onNodeWithText("준비물 체크").assertExists()
         database.close()
         context.deleteDatabase(name)
     }

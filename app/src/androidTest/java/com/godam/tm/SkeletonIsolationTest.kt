@@ -8,15 +8,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SkeletonIsolationTest {
-    @Test fun debugPackageAsksOnlyForAlarmPermissions() {
+    @Test fun debugPackageDeclaresAlarmAndNetworkPermissions() {
         val app = ApplicationProvider.getApplicationContext<Context>()
         assertEquals("com.godam.tm.dev",app.packageName)
         val permissions = app.packageManager.getPackageInfo(app.packageName,PackageManager.GET_PERMISSIONS)
             .requestedPermissions.orEmpty().toSet()
-        // 네트워크와 위치는 여전히 쓰지 않는다. 출발 알림에 필요한 권한만 요청한다.
-        for (name in listOf("INTERNET","ACCESS_FINE_LOCATION","ACCESS_COARSE_LOCATION"))
+        for (name in listOf("ACCESS_FINE_LOCATION","ACCESS_COARSE_LOCATION"))
             assertFalse(name, "android.permission.$name" in permissions)
-        for (name in listOf("POST_NOTIFICATIONS","RECEIVE_BOOT_COMPLETED","USE_FULL_SCREEN_INTENT"))
+        for (name in listOf("POST_NOTIFICATIONS","RECEIVE_BOOT_COMPLETED","USE_FULL_SCREEN_INTENT",
+            "INTERNET","ACCESS_NETWORK_STATE"))
             assertTrue(name, "android.permission.$name" in permissions)
     }
     @Test fun freshSchemaHasAllNineApplicationTables() {
@@ -25,7 +25,7 @@ class SkeletonIsolationTest {
         try {
             ScheduleDatabase(app,dbName).use { helper ->
                 val db = helper.readableDatabase
-                assertEquals(6,db.version)
+                assertEquals(7,db.version)
                 val names = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'",null).use {
                     buildSet { while(it.moveToNext()) add(it.getString(0)) }
                 } - "android_metadata" - "sqlite_sequence"

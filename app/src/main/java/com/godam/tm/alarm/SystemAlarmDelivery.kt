@@ -72,40 +72,46 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
         val preferences = settings.now()
         val zone = ZoneId.systemDefault()
         val plan = requireNotNull(schedule.departure)
-        val leave = arrivalAt(alarm.day, schedule.startMinute, zone).minusSeconds(plan.estimate.seconds)
-        val leaveTime = DateTimeFormatter.ofPattern("HH:mm").format(leave.atZone(zone))
+        val departureTime = DateTimeFormatter.ofPattern("HH:mm").format(alarm.departure.atZone(zone))
         val fullScreen = preferences.alarmDisplayMode == AlarmDisplayMode.FULL_SCREEN
-        val open = PendingIntent.getActivity(app, schedule.id.hashCode(),
-            AlarmActivity.intent(app, schedule.id, alarm.day, fullScreen),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val detail = detailIntent(schedule.id, alarm.day)
+        val snooze = broadcast(AlarmReceiver.intent(app, AlarmReceiver.SNOOZE, schedule.id, alarm.day, alarm.token), schedule.id)
+        val done = broadcast(AlarmReceiver.intent(app, AlarmReceiver.COMPLETE, schedule.id, alarm.day, alarm.token), schedule.id)
         val compact = RemoteViews(app.packageName, R.layout.notification_departure_compact).apply {
             setTextViewText(R.id.departure_title, preferences.notificationTone.title)
-            setTextViewText(R.id.departure_summary, "${schedule.title} · 권장 출발 $leaveTime")
+            setTextViewText(R.id.departure_summary, "${schedule.title} · 권장 출발 $departureTime")
         }
         val expanded = RemoteViews(app.packageName, R.layout.notification_departure_expanded).apply {
             setTextViewText(R.id.departure_title, preferences.notificationTone.title)
             setTextViewText(R.id.departure_schedule, schedule.title)
             setTextViewText(R.id.departure_location, "목적지 · ${schedule.location.ifBlank { "미입력" }}")
             setTextViewText(R.id.departure_details,
-                "권장 출발 시각 $leaveTime · 예상 이동 ${plan.route.mode.label} ${(plan.estimate.seconds + 59) / 60}분")
+                "권장 출발 시각 $departureTime · 예상 이동 ${plan.route.mode.label} ${(plan.estimate.seconds + 59) / 60}분")
             setTextViewText(R.id.departure_preparation, "준비물 · ${preparation.label}")
         }
         val notification = Notification.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(preferences.notificationTone.title)
-            .setContentText("${schedule.title} · 권장 출발 시각 $leaveTime")
+            .setContentText("${schedule.title} · 권장 출발 시각 $departureTime")
             .setStyle(Notification.DecoratedCustomViewStyle())
             .setCustomContentView(compact)
             .setCustomBigContentView(expanded)
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setContentIntent(open)
-            .addAction(Notification.Action.Builder(null, "잠금 해제 후 확인", open).build())
+            .setContentIntent(detail)
+            .addAction(Notification.Action.Builder(null, "잠금 해제 후 확인", detail).build())
+            .addAction(Notification.Action.Builder(null, "5분 후 알림", snooze).build())
+            .addAction(Notification.Action.Builder(null, "지금 출발했어요", done).build())
             .setAutoCancel(true)
             .setOnlyAlertOnce(onlyIfVisible)
             .addExtras(Bundle().apply { putString(ALARM_TOKEN, alarm.token) })
             .apply {
-                if (fullScreen) setFullScreenIntent(open, true)
+                if (fullScreen) {
+                    val open = PendingIntent.getActivity(app, schedule.id.hashCode(),
+                        AlarmActivity.intent(app, schedule.id, alarm.day),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                    setFullScreenIntent(open, true)
+                }
             }.build()
         notifications.notify(schedule.id, NOTIFICATION_ID, notification)
         if (!onlyIfVisible) {
