@@ -35,7 +35,7 @@ private val prepareChoices = listOf(0, 10, 15, 20, 30, 45, 60)
 
 /** 마이 → 설정. 새 일정의 기본값과 알림, 화면 표시를 바꾼다. */
 @Composable
-internal fun SettingsScreen(model: AppModel, nav: Navigator, showHomeGuide: () -> Unit, guideBack: () -> Unit = nav.back) {
+internal fun SettingsScreen(model: AppModel, nav: Navigator, replayGuide: (GuideReplay) -> Unit, guideBack: () -> Unit = nav.back) {
     val prefs by model.prefs.collectAsState()
     val alerts by model.alerts.collectAsState()
     val context = LocalContext.current
@@ -89,7 +89,7 @@ internal fun SettingsScreen(model: AppModel, nav: Navigator, showHomeGuide: () -
                 }
             }
             Group("도움말") {
-                MenuRow(Icons.Filled.Info, "사용법 다시 보기", onClick = showHomeGuide)
+                MenuRow(Icons.Filled.Info, "사용법 다시 보기") { choosing = "guide" }
                 MenuRow(Icons.Filled.Email, "건의사항") { nav.open(Page.Suggestion) }
                 MenuRow(Icons.Filled.ThumbUp, "처음 안내 다시 보기") { nav.open(Page.Permissions) }
             }
@@ -99,6 +99,8 @@ internal fun SettingsScreen(model: AppModel, nav: Navigator, showHomeGuide: () -
     }
 
     when (choosing) {
+        "guide" -> ChoiceDialog("사용법 다시 보기", GuideReplay.entries.map { it.label }, -1,
+            dismiss = { choosing = null }) { replayGuide(GuideReplay.entries[it]) }
         "theme" -> ChoiceDialog("앱 테마", AppThemeMode.entries.map { it.label }, prefs.themeMode.ordinal,
             dismiss = { choosing = null }) { index ->
             model.updatePrefs { it.copy(themeMode = AppThemeMode.entries[index]) }

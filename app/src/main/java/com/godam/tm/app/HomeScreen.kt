@@ -22,7 +22,12 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 
 @Composable
-internal fun HomeScreen(model: AppModel, nav: Navigator, lookup: DepartureLookupUi = DepartureLookupUi.Saved) {
+internal fun HomeScreen(
+    model: AppModel,
+    nav: Navigator,
+    lookup: DepartureLookupUi = DepartureLookupUi.Saved,
+    register: (java.time.LocalDate) -> Unit = nav.register,
+) {
     val rows by model.rows.collectAsState()
     val prefs by model.prefs.collectAsState()
     val now by produceState(model.clock.instant()) {
@@ -54,7 +59,7 @@ internal fun HomeScreen(model: AppModel, nav: Navigator, lookup: DepartureLookup
                         Text("다음 일정이 없어요", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text("일정을 등록하면 권장 출발 시각을 계산해 드려요.", style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(8.dp))
-                        Button({ nav.register(today) }, Modifier.fillMaxWidth()) { Text("＋ 일정 등록") }
+                        Button({ register(today) }, Modifier.fillMaxWidth()) { Text("＋ 일정 등록") }
                     }
                 }
             } else NextCard(model, next, now, today, lookup,
@@ -77,7 +82,7 @@ internal fun HomeScreen(model: AppModel, nav: Navigator, lookup: DepartureLookup
         }
         if (next != null) item {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                FilledTonalButton({ nav.register(today) }) { Text("일정 빠른 등록") }
+                FilledTonalButton({ register(today) }) { Text("일정 빠른 등록") }
             }
         }
         item {
@@ -229,11 +234,12 @@ private fun TodayRow(occurrence: Occurrence, past: Boolean, open: () -> Unit) {
 /** 홈과 할 일 탭이 같은 모양의 줄을 쓴다. */
 @Composable
 internal fun TaskLine(task: TaskItem, today: java.time.LocalDate, schedule: Schedule?, toggle: () -> Unit,
+                      checkboxModifier: Modifier = Modifier,
                       trailing: @Composable () -> Unit = {}) {
     Surface(Modifier.fillMaxWidth().clickable(onClick = toggle), shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(task.completed, { toggle() })
+            Checkbox(task.completed, { toggle() }, modifier = checkboxModifier)
             Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
                 Text(task.name, color = if (task.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
