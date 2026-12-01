@@ -20,6 +20,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.PlaceSearch
 import com.godam.tm.domain.TravelMode
+import com.godam.tm.domain.TravelLookup
+import com.godam.tm.domain.RouteInput
 import com.godam.tm.domain.preparationNameError
 import com.godam.tm.domain.timeLabel
 import com.godam.tm.ui.ScheduleDateButton
@@ -27,7 +29,7 @@ import com.godam.tm.ui.ScheduleDateButton
 /** 등록 시트와 수정 화면에 공통으로 들어가는 입력 칸. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, enabled: Boolean, edit: (ScheduleForm) -> Unit,
+internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, model: AppModel, enabled: Boolean, edit: (ScheduleForm) -> Unit,
                                 showItems: Boolean = false) {
     val context = LocalContext.current
     var searching by rememberSaveable { mutableStateOf<String?>(null) }
@@ -85,6 +87,49 @@ internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, enabled
     form.guess()?.let { minutes ->
         if (form.travelMinutes != minutes.toString()) {
             AssistChip({ edit(form.copy(travelMinutes = minutes.toString())) }, { Text("거리로 어림하면 약 ${minutes}분 · 적용") }, enabled = enabled)
+        }
+    }
+    var recentResult by remember { mutableStateOf<com.godam.tm.domain.TravelEstimate?>(null) }
+    var lookupProblem by remember { mutableStateOf<String?>(null) }
+    fun requestLookup(force: Boolean) {
+        recentResult = null
+        lookupProblem = null
+        if (RouteInput(form.origin, form.place, form.mode).resolve(model.clock.instant()) == null) {
+            lookupProblem = "출발지와 도착지를 검색해 좌표가 있는 결과를 선택해 주세요."
+            return
+        }
+        model.lookupTravel(form, force) { result ->
+            when (result) {
+                is TravelLookup.Ready -> {
+                    val minutes = (result.estimate.seconds + 59) / 60
+                    edit(form.copy(travelMinutes = minutes.toString(), lookedUpEstimate = result.estimate,
+                        lookedUpRoute = RouteInput(form.origin, form.place, form.mode)))
+                }
+                is TravelLookup.Unavailable -> {
+                    recentResult = result.recent
+                    lookupProblem = when (result.problem) {
+                        null -> "같은 경로의 최근 조회값이 있어요."
+                        com.godam.tm.domain.RouteProblem.QUOTA -> "오늘의 조회 한도를 다 썼어요."
+                        com.godam.tm.domain.RouteProblem.NOT_CONFIGURED -> "TMAP 중계가 아직 설정되지 않았어요."
+                        else -> "이동 시간을 조회하지 못했어요."
+                    }
+                }
+            }
+        }
+    }
+    OutlinedButton(onClick = { requestLookup(false) }, enabled = enabled && !model.lookingUp) {
+        Text(if (model.lookingUp) "조회 중…" else "TMAP 이동 시간 조회")
+    }
+    lookupProblem?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    recentResult?.let { estimate ->
+        Row {
+            TextButton(onClick = {
+                edit(form.copy(travelMinutes = ((estimate.seconds + 59) / 60).toString(), lookedUpEstimate = estimate,
+                    lookedUpRoute = RouteInput(form.origin, form.place, form.mode)))
+                recentResult = null
+                lookupProblem = null
+            }) { Text("최근값 ${((estimate.seconds + 59) / 60)}분 적용") }
+            TextButton(onClick = { requestLookup(true) }, enabled = enabled && !model.lookingUp) { Text("새로 조회") }
         }
     }
 

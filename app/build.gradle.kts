@@ -20,6 +20,10 @@ android {
     namespace = "com.godam.tm"
     compileSdk = 36
     defaultConfig {
+        val relayUrl = providers.gradleProperty("tmRelayUrl").orNull.orEmpty().trimEnd('/')
+        require(relayUrl.isEmpty() || (relayUrl.startsWith("https://") && !relayUrl.contains('"'))) {
+            "tmRelayUrl must be an HTTPS URL"
+        }
         applicationId = "com.godam.tm"
         minSdk = 26
         targetSdk = 36
@@ -27,6 +31,7 @@ android {
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "DATABASE_NAME", "\"schedules.db\"")
+        buildConfigField("String", "TM_RELAY_URL", "\"$relayUrl\"")
         buildConfigField("String", "SUGGESTION_URL", "\"$suggestionUrl\"")
     }
     buildTypes {

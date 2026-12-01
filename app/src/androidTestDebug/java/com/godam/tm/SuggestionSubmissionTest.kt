@@ -42,7 +42,8 @@ class SuggestionSubmissionTest {
                         val places = object : PlaceSearch {
                             override suspend fun places(query: String) = emptyList<PlaceMatch>()
                         }
-                        model = AppModel(services, app.preferences, places, app.clock, sender)
+                        model = AppModel(services, app.preferences, places, app.clock,
+                            app.travel, app.network, app.departureRefresh, sender)
                         it.setContent { TmTheme { SuggestionScreen(model, {}, {}) } }
                     }
                     ui.waitUntil(8_000) { model.suggestionLoaded }

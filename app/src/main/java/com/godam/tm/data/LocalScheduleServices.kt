@@ -20,6 +20,7 @@ internal class LocalScheduleServices(
     private val coordinator = DepartureAlarms(sharedSchedules, SqliteAlarms(access), delivery, clock, preparations)
     val schedules: ScheduleStore = coordinator
     val favorites: FavoriteStore = SqliteFavorites(access)
+    val estimates: EstimateCache = SqliteEstimateCache(access)
     val alerts: DepartureAlerts = coordinator
 
     suspend fun saveWithPreparations(schedule: Schedule, isNew: Boolean, items: List<String>): PreparationData =
