@@ -25,7 +25,7 @@ class SkeletonIsolationTest {
         try {
             ScheduleDatabase(app,dbName).use { helper ->
                 val db = helper.readableDatabase
-                assertEquals(7,db.version)
+                assertEquals(8, db.version)
                 val names = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'",null).use {
                     buildSet { while(it.moveToNext()) add(it.getString(0)) }
                 } - "android_metadata" - "sqlite_sequence"

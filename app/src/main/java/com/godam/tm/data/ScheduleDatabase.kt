@@ -13,7 +13,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
-class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAME) : SQLiteOpenHelper(context, name, null, 7) {
+class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAME) : SQLiteOpenHelper(context, name, null, 8) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -26,7 +26,8 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
                 location TEXT NOT NULL DEFAULT '' CHECK(length(location) <= 200),
                 repeat_mask INTEGER NOT NULL DEFAULT 0 CHECK(repeat_mask BETWEEN 0 AND 127),
                 departure TEXT,
-                alert_enabled INTEGER NOT NULL DEFAULT 1
+                alert_enabled INTEGER NOT NULL DEFAULT 1,
+                display_color TEXT NOT NULL DEFAULT 'AUTO'
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX schedules_date ON schedules(date, start_minute)")
@@ -38,7 +39,7 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(oldVersion in 1..6 && newVersion == 7) { "Missing database migration: $oldVersion to $newVersion" }
+        check(oldVersion in 1..7 && newVersion == 8) { "Missing database migration: $oldVersion to $newVersion" }
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE schedules ADD COLUMN departure TEXT")
             createDepartureTables(db)
@@ -50,7 +51,8 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
         if (oldVersion < 4) createPreparationTables(db)
         if (oldVersion < 5) createTaskTables(db)
         if (oldVersion < 6) createOccurrenceExclusions(db)
-        if (oldVersion >= 5) db.execSQL("ALTER TABLE suggestion_draft ADD COLUMN request_id TEXT")
+        if (oldVersion in 5..6) db.execSQL("ALTER TABLE suggestion_draft ADD COLUMN request_id TEXT")
+        db.execSQL("ALTER TABLE schedules ADD COLUMN display_color TEXT NOT NULL DEFAULT 'AUTO'")
     }
 
     private fun createOccurrenceExclusions(db: SQLiteDatabase) {
@@ -235,6 +237,7 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
         repeatMask = getInt(getColumnIndexOrThrow("repeat_mask")),
         departure = getString(getColumnIndexOrThrow("departure"))?.let { JSONObject(it).readPlan() },
         alertEnabled = getInt(getColumnIndexOrThrow("alert_enabled")) != 0,
+        color = ScheduleColor.fromStored(getString(getColumnIndexOrThrow("display_color"))),
         excludedDays = getString(getColumnIndexOrThrow("excluded_days"))
             ?.split(',')?.mapTo(mutableSetOf()) { LocalDate.ofEpochDay(it.toLong()) }.orEmpty(),
     )
@@ -246,12 +249,18 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
             put("location", schedule.location); put("repeat_mask", schedule.repeatMask)
             put("departure", schedule.departure?.toJson()?.toString())
             put("alert_enabled", if (schedule.alertEnabled) 1 else 0)
+            put("display_color", schedule.color.name)
         }
         if (isNew) writableDatabase.insertOrThrow("schedules", null, values)
         else check(writableDatabase.update("schedules", values, "id = ?", arrayOf(schedule.id)) == 1) { "Schedule no longer exists" }
     }
 
     fun delete(id: String) { writableDatabase.delete("schedules", "id = ?", arrayOf(id)) }
+
+    internal fun setScheduleColor(id: String, color: ScheduleColor) {
+        val values = ContentValues().apply { put("display_color", color.name) }
+        check(writableDatabase.update("schedules", values, "id = ?", arrayOf(id)) == 1) { "Schedule no longer exists" }
+    }
 
     fun recentEstimate(route: RouteQuery, now: Instant): TravelEstimate? {
         val db = writableDatabase

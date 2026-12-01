@@ -134,6 +134,10 @@ internal class AppModel(
         if (failedScheduleId == id) failedScheduleId = null
     }
 
+    fun setScheduleColor(id: String, color: ScheduleColor) = launch("일정 색상을 저장하지 못했어요.") {
+        services.setScheduleColor(id, color)
+    }
+
     fun saveSchedule(schedule: Schedule, isNew: Boolean, items: List<String>, done: (Schedule) -> Unit = {}) =
         launch(saveError, onFailure = { failedScheduleId = schedule.id }) {
             clearScheduleSaveError(schedule.id)

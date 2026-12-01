@@ -5,6 +5,14 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 
+enum class ScheduleColor(val label: String) {
+    AUTO("자동"), GREEN("초록"), BLUE("파랑"), PURPLE("보라"), PINK("분홍"), AMBER("노랑");
+
+    companion object {
+        fun fromStored(value: String?): ScheduleColor = entries.firstOrNull { it.name == value } ?: AUTO
+    }
+}
+
 /** 반복 일정은 한 줄로 저장하고, 날짜별 회차는 계산해서 쓴다. DB에 회차를 복사하지 않는다. */
 data class Schedule(
     val id: String = UUID.randomUUID().toString(),
@@ -17,6 +25,7 @@ data class Schedule(
     val departure: DeparturePlan? = null,
     val alertEnabled: Boolean = true,
     val excludedDays: Set<LocalDate> = emptySet(),
+    val color: ScheduleColor = ScheduleColor.AUTO,
 ) {
     init { require(validationError(title, date, startMinute, endMinute, location, repeatMask) == null) }
 
@@ -33,12 +42,15 @@ data class ScheduleDraft(
     val repeatMask: Int = 0,
     val departure: DeparturePlan? = null,
     val alertEnabled: Boolean = true,
+    val color: ScheduleColor = ScheduleColor.AUTO,
 ) {
     fun error(): String? = validationError(title, date, startMinute, endMinute, location, repeatMask)
-    fun toSchedule(id: String = UUID.randomUUID().toString()) = Schedule(id, title.trim(), date, startMinute, endMinute, location.trim(), repeatMask, departure, alertEnabled)
+    fun toSchedule(id: String = UUID.randomUUID().toString()) =
+        Schedule(id, title.trim(), date, startMinute, endMinute, location.trim(), repeatMask, departure, alertEnabled, color = color)
 
     companion object {
-        fun from(schedule: Schedule) = ScheduleDraft(schedule.title, schedule.date, schedule.startMinute, schedule.endMinute, schedule.location, schedule.repeatMask, schedule.departure, schedule.alertEnabled)
+        fun from(schedule: Schedule) = ScheduleDraft(schedule.title, schedule.date, schedule.startMinute, schedule.endMinute,
+            schedule.location, schedule.repeatMask, schedule.departure, schedule.alertEnabled, schedule.color)
     }
 }
 

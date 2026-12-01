@@ -3,6 +3,7 @@ package com.godam.tm
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.godam.tm.domain.Schedule
+import com.godam.tm.domain.ScheduleColor
 import com.godam.tm.data.ScheduleDatabase
 import org.junit.Assert.*
 import org.junit.Test
@@ -11,6 +12,28 @@ import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 class ScheduleStorageTest {
+    @Test fun scheduleColorChangesOnlyTheSelectedScheduleAndSurvivesReopen() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val name = "schedule-color-verification.db"
+        context.deleteDatabase(name)
+        val original = Schedule(id = "selected", title = "알바", date = LocalDate.of(2026, 12, 2),
+            startMinute = 540, endMinute = 600, repeatMask = 4)
+        val other = original.copy(id = "other", title = "약속", color = ScheduleColor.PURPLE)
+        try {
+            ScheduleDatabase(context, name).use { db ->
+                db.save(original, true)
+                db.save(other, true)
+                db.setScheduleColor(original.id, ScheduleColor.BLUE)
+            }
+            ScheduleDatabase(context, name).use { db ->
+                assertEquals(original.copy(color = ScheduleColor.BLUE), db.find(original.id))
+                assertEquals(other, db.find(other.id))
+                db.setScheduleColor(original.id, ScheduleColor.AUTO)
+                assertEquals(original, db.find(original.id))
+            }
+        } finally { context.deleteDatabase(name) }
+    }
+
     @Test fun offlineCrudAndReopenTwentyTimes() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val name = "storage-verification.db"
