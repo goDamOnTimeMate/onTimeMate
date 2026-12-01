@@ -133,7 +133,7 @@ class RemainingFeaturesUiTest {
     private fun withMainActivity(block: (ActivityScenario<MainActivity>) -> Unit) {
         val previous = app.preferences.now()
         try {
-            runBlocking { app.preferences.save(previous.copy(permissionsShown = true)) }
+            runBlocking { app.preferences.save(previous.introDone()) }
             ActivityScenario.launch(MainActivity::class.java).use(block)
         } finally {
             runBlocking { app.preferences.save(previous) }
