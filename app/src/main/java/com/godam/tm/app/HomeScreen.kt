@@ -24,6 +24,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 internal fun HomeScreen(model: AppModel, nav: Navigator, lookup: DepartureLookupUi = DepartureLookupUi.Saved) {
     val rows by model.rows.collectAsState()
+    val prefs by model.prefs.collectAsState()
     val now by produceState(model.clock.instant()) {
         while (true) { delay(30_000); value = model.clock.instant() }
     }
@@ -72,6 +73,9 @@ internal fun HomeScreen(model: AppModel, nav: Navigator, lookup: DepartureLookup
                 if (todayRows.size > 3) TextButton({ showAllToday = !showAllToday }) { Text(if (showAllToday) "접기" else "전체 일정 보기") }
             }
         }
+        if (next == null) prefs.mascot?.let { kind ->
+            item { MascotImage(kind, MascotPose.IDLE, Modifier.size(64.dp)) }
+        }
         if (next != null) item {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 FilledTonalButton({ nav.register(today) }) { Text("일정 빠른 등록") }
@@ -110,6 +114,7 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
     val prepare = next.prepareAt(zone)
     val items = model.preparations.forSchedule(schedule.id)
     val summary = model.preparations.summary(schedule.id, next.day)
+    val prefs by model.prefs.collectAsState()
     var checklistOpen by rememberSaveable(schedule.id, next.day.toString()) { mutableStateOf(false) }
     val alerts by model.alerts.collectAsState()
     val departed = alerts.entries.any { it.scheduleId == schedule.id && it.day == next.day && it.phase == AlarmPhase.DEPARTED }
@@ -187,6 +192,17 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
                         }, onClick = { model.togglePreparation(item, next.day) })
                     }
                 }
+            }
+            val remaining = summary.remaining
+            val mascot = prefs.mascot
+            if (!model.preparationError && summary.total != 0 && remaining != null && mascot != null) {
+                MascotSpeech(
+                    kind = mascot,
+                    pose = if (remaining == 0) MascotPose.HAPPY else MascotPose.CHECK,
+                    message = mascot.preparationMessage(remaining),
+                    imageSize = 68.dp,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
             }
         }
     }

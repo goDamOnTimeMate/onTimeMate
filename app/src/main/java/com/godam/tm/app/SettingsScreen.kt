@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.godam.tm.BuildConfig
 import com.godam.tm.domain.AlarmDisplayMode
 import com.godam.tm.domain.AlarmSoundMode
+import com.godam.tm.domain.AppThemeMode
 import com.godam.tm.domain.TravelMode
 
 private val prepareChoices = listOf(0, 10, 15, 20, 30, 45, 60)
@@ -75,6 +76,7 @@ internal fun SettingsScreen(model: AppModel, nav: Navigator) {
                 }
             }
             Group("화면 설정") {
+                MenuRow(Icons.Filled.Info, "앱 테마", prefs.themeMode.label) { choosing = "theme" }
                 MenuRow(Icons.Filled.DateRange, "캘린더 주 시작", if (prefs.weekStartsOnSunday) "일요일" else "월요일") { choosing = "week" }
                 MenuRow(Icons.Filled.Info, "글자 크기", "시스템 설정 따름") {
                     context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS))
@@ -90,6 +92,10 @@ internal fun SettingsScreen(model: AppModel, nav: Navigator) {
     }
 
     when (choosing) {
+        "theme" -> ChoiceDialog("앱 테마", AppThemeMode.entries.map { it.label }, prefs.themeMode.ordinal,
+            dismiss = { choosing = null }) { index ->
+            model.updatePrefs { it.copy(themeMode = AppThemeMode.entries[index]) }
+        }
         "prepare" -> ChoiceDialog("기본 준비시간", prepareChoices.map { "${it}분" }, prepareChoices.indexOf(prefs.departure.preparationMinutes),
             dismiss = { choosing = null }) { index ->
             model.updatePrefs { it.copy(departure = it.departure.copy(preparationMinutes = prepareChoices[index])) }

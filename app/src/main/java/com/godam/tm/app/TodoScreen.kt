@@ -48,6 +48,7 @@ internal fun List<TaskItem>.grouped(today: LocalDate): TaskGroups {
 @Composable
 internal fun TodoScreen(model: AppModel, day: LocalDate, selectDay: (LocalDate) -> Unit) {
     val rows by model.rows.collectAsState()
+    val prefs by model.prefs.collectAsState()
     val today = model.today()
     var showPreparations by rememberSaveable { mutableStateOf(false) }
     var filterByDate by rememberSaveable { mutableStateOf(false) }
@@ -58,6 +59,9 @@ internal fun TodoScreen(model: AppModel, day: LocalDate, selectDay: (LocalDate) 
 
     Column(Modifier.fillMaxSize()) {
         TabTitle("준비물 · 할 일")
+        prefs.mascot?.let { kind ->
+            MascotImage(kind, MascotPose.CHECK, Modifier.padding(start = 16.dp).size(56.dp))
+        }
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
