@@ -48,7 +48,9 @@ internal fun HomeScreen(model: AppModel, nav: Navigator, lookup: DepartureLookup
             } else if (next == null) {
                 Panel(color = MaterialTheme.colorScheme.primaryContainer) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        MateIllustration()
+                        prefs.mascot?.let { kind ->
+                            MascotImage(kind, MascotPose.IDLE, Modifier.size(76.dp), decorative = true)
+                        }
                         Text("다음 일정이 없어요", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text("일정을 등록하면 권장 출발 시각을 계산해 드려요.", style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(8.dp))
@@ -72,9 +74,6 @@ internal fun HomeScreen(model: AppModel, nav: Navigator, lookup: DepartureLookup
                 }
                 if (todayRows.size > 3) TextButton({ showAllToday = !showAllToday }) { Text(if (showAllToday) "접기" else "전체 일정 보기") }
             }
-        }
-        if (next == null) prefs.mascot?.let { kind ->
-            item { MascotImage(kind, MascotPose.IDLE, Modifier.size(64.dp)) }
         }
         if (next != null) item {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

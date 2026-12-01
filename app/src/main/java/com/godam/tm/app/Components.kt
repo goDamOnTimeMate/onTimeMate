@@ -13,11 +13,12 @@ import androidx.compose.ui.unit.dp
 /** 뒤로가기가 있는 화면의 상단 제목줄. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PageBar(title: String, back: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
+internal fun PageBar(title: String, back: () -> Unit, backModifier: Modifier = Modifier,
+                     actions: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(
         title = { Text(title, fontWeight = FontWeight.SemiBold) },
         navigationIcon = {
-            IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "뒤로") }
+            IconButton(back, backModifier) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "뒤로") }
         },
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
