@@ -34,10 +34,10 @@ internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, model: 
     val context = LocalContext.current
     var searching by rememberSaveable { mutableStateOf<String?>(null) }
 
-    OutlinedTextField(form.title, { edit(form.copy(title = it)) }, Modifier.fillMaxWidth(), enabled = enabled,
+    OutlinedTextField(form.title, { edit(form.copy(title = it)) }, Modifier.fillMaxWidth().guideAnchor(GuideStep.NAME), enabled = enabled,
         label = { Text("일정 이름") }, placeholder = { Text("예) 모바일 프로그래밍") }, singleLine = true)
 
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+    FlowRow(Modifier.guideAnchor(GuideStep.DATE_TIME), horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         ScheduleDateButton(form.date, "${form.date.monthValue}월 ${form.date.dayOfMonth}일 (${weekdayLabel(form.date)})", enabled) {
             edit(form.copy(date = it))
         }
@@ -48,14 +48,14 @@ internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, model: 
     }
 
     Label("반복")
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().guideAnchor(GuideStep.REPEAT)) {
         listOf(false to "한 번만", true to "매주 반복").forEachIndexed { index, (weekly, text) ->
             SegmentedButton(form.weekly == weekly, { edit(form.copy(weekly = weekly)) },
                 SegmentedButtonDefaults.itemShape(index, 2), enabled = enabled) { Text(text) }
         }
     }
     if (form.weekly) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(Modifier.guideAnchor(GuideStep.WEEKLY_FORM), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("월", "화", "수", "목", "금", "토", "일").forEachIndexed { index, day ->
                 val bit = 1 shl index
                 FilterChip(form.repeatMask and bit != 0, { edit(form.copy(days = form.repeatMask xor bit)) },
@@ -76,7 +76,7 @@ internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, model: 
             FilterChip(form.mode == mode, { edit(form.copy(mode = mode)) }, { Text(mode.label) }, enabled = enabled)
         }
     }
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+    FlowRow(Modifier.fillMaxWidth().guideAnchor(GuideStep.PREPARATION), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
         maxItemsInEachRow = if (LocalDensity.current.fontScale >= 1.5f) 1 else 2) {
         val number = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next)
         OutlinedTextField(form.travelMinutes, { edit(form.copy(travelMinutes = it.filter(Char::isDigit).take(3))) },

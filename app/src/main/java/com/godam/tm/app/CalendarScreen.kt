@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -62,7 +63,8 @@ private const val PREVIEW = 3
 
 @Composable
 internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate,
-                            registerWeekly: (LocalDate) -> Unit, select: (LocalDate) -> Unit, load: CalendarLoad = model.calendarLoad) {
+                            registerWeekly: (LocalDate) -> Unit, select: (LocalDate) -> Unit, load: CalendarLoad = model.calendarLoad,
+                            guideMove: (GuideStep, GuideStep?) -> Unit = { _, _ -> }, pickerGuide: Boolean = false) {
     val rows by model.rows.collectAsState()
     val prefs by model.prefs.collectAsState()
     val today = model.today()
@@ -70,6 +72,16 @@ internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate,
     var choosingMonth by rememberSaveable { mutableStateOf(false) }
     val month = YearMonth.from(day)
     val daily = rows.on(day)
+
+    val activeGuide = LocalGuideStep.current
+    val openSettings = { guideMove(GuideStep.SETTINGS, GuideStep.THEME); nav.open(Page.Settings) }
+    val returnToday = { select(today); guideMove(GuideStep.RETURN_TODAY, GuideStep.MONTH) }
+    val pickMonth = { choosingMonth = true; guideMove(GuideStep.MONTH, GuideStep.MONTH_PICKER) }
+    val add = { guideMove(GuideStep.ADD, null); nav.register(day) }
+    fun finishMonth() {
+        choosingMonth = false
+        guideMove(GuideStep.MONTH_PICKER, GuideStep.WEEKDAY)
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Column(Modifier.padding(horizontal = 16.dp)) {
@@ -79,25 +91,34 @@ internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate,
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(4.dp).height(20.dp).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small))
             Text("캘린더", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            if (day != today) TextButton({ select(today) }) { Text("오늘") }
-            IconButton({ nav.open(Page.Settings) }) {
+            if (day != today || activeGuide == GuideStep.RETURN_TODAY) TodayButton(returnToday)
+            IconButton(openSettings, Modifier.guideAnchor(GuideStep.SETTINGS, action = openSettings)) {
                 Icon(Icons.Filled.Settings, contentDescription = "캘린더 설정")
             }
         }
         Surface(Modifier.fillMaxWidth().padding(horizontal = 8.dp), shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLowest) {
             Column(Modifier.padding(horizontal = 2.dp, vertical = 4.dp)) {
-                MonthHeader(month, move = { months -> select(day.plusMonths(months)) }, choose = { choosingMonth = true })
-                MonthGrid(rows, month, day, today, prefs.weekStartsOnSunday, registerWeekly, select)
+                MonthHeader(month, move = { months -> select(day.plusMonths(months)) },
+                    choose = pickMonth)
+                MonthGrid(rows, month, day, today, prefs.weekStartsOnSunday,
+                    registerWeekly = { start ->
+                        guideMove(GuideStep.WEEKDAY, GuideStep.WEEKLY_FORM)
+                        registerWeekly(start)
+                    },
+                    select = { selected ->
+                        select(selected)
+                        if (selected == today) guideMove(GuideStep.TODAY, GuideStep.DAY_LIST)
+                    })
             }
         }
         Spacer(Modifier.height(20.dp))
         SectionHeader(fullDayLabel(day), Modifier.padding(horizontal = 20.dp)) {
-            TextButton({ nav.register(day) }) {
+            TextButton(add, Modifier.guideAnchor(GuideStep.ADD, action = add)) {
                 Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(2.dp)); Text("일정 등록")
             }
         }
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp).guideAnchor(GuideStep.DAY_LIST), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when (load) {
                 CalendarLoad.LOADING -> {
                     var delayed by remember { mutableStateOf(false) }
@@ -138,9 +159,9 @@ internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate,
             }
         }
     }
-    if (choosingMonth) CalendarMonthPicker(month, dismiss = { choosingMonth = false }) { chosen ->
+    if (choosingMonth) CalendarMonthPicker(month, dismiss = ::finishMonth, guide = pickerGuide) { chosen ->
         select(chosen.atDay(day.dayOfMonth.coerceAtMost(chosen.lengthOfMonth())))
-        choosingMonth = false
+        finishMonth()
     }
 }
 
@@ -150,13 +171,30 @@ private fun MonthHeader(month: YearMonth, move: (Long) -> Unit, choose: () -> Un
         IconButton({ move(-1) }, enabled = month > YearMonth.of(1900, 1)) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "이전 달")
         }
-        TextButton(choose, Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "연도·월 선택" }) {
+        TextButton(choose, Modifier.weight(1f).heightIn(min = 48.dp).guideAnchor(GuideStep.MONTH, action = choose).semantics { contentDescription = "연도·월 선택" }) {
             Text("${month.year}년 ${month.monthValue}월", style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
         IconButton({ move(1) }, enabled = month < YearMonth.of(2100, 12)) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "다음 달")
         }
+    }
+}
+
+@Composable
+private fun TodayButton(onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = 48.dp).guideAnchor(GuideStep.RETURN_TODAY, action = onClick).semantics { contentDescription = "오늘 날짜로 돌아가기" },
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+        contentPadding = PaddingValues(horizontal = 8.dp),
+    ) {
+        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("오늘로", style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -169,8 +207,10 @@ private fun MonthGrid(rows: List<Schedule>, month: YearMonth, selected: LocalDat
             val weekday = DayOfWeek.of(if (sundayFirst) (index + 6) % 7 + 1 else index + 1)
             val start = selected.with(TemporalAdjusters.nextOrSame(weekday))
             val description = "${weekday.getDisplayName(TextStyle.FULL, Locale.KOREAN)} 반복 일정 등록"
+            val openWeekly = { registerWeekly(start) }
             Box(Modifier.weight(1f).heightIn(min = 48.dp)
-                .clickable(enabled = start.year <= 2100, role = Role.Button) { registerWeekly(start) }
+                .guideAnchor(GuideStep.WEEKDAY, description, openWeekly.takeIf { start.year <= 2100 })
+                .clickable(enabled = start.year <= 2100, role = Role.Button, onClick = openWeekly)
                 .semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
                 Text(label, style = MaterialTheme.typography.labelMedium, color = weekdayColor(label))
             }
@@ -234,6 +274,7 @@ private fun DayCell(date: LocalDate, markers: List<ScheduleColor>, selected: Boo
                 drawRoundRect(selectionColor, Offset(line / 2, line / 2), Size(size.width - line, size.height - line),
                     CornerRadius(7.dp.toPx()), style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * line, line))))
             } else Modifier)
+            .then(if (today) Modifier.guideAnchor(GuideStep.TODAY, action = select) else Modifier)
             .clickable(onClick = select)
             .semantics {
                 this.selected = selected

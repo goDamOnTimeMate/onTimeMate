@@ -35,14 +35,14 @@ private val prepareChoices = listOf(0, 10, 15, 20, 30, 45, 60)
 
 /** 마이 → 설정. 새 일정의 기본값과 알림, 화면 표시를 바꾼다. */
 @Composable
-internal fun SettingsScreen(model: AppModel, nav: Navigator) {
+internal fun SettingsScreen(model: AppModel, nav: Navigator, showHomeGuide: () -> Unit, guideBack: () -> Unit = nav.back) {
     val prefs by model.prefs.collectAsState()
     val alerts by model.alerts.collectAsState()
     val context = LocalContext.current
     var choosing by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize()) {
-        PageBar("설정", nav.back)
+        PageBar("설정", guideBack, backModifier = Modifier.guideAnchor(GuideStep.SETTINGS_BACK, action = guideBack))
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Group("이동·출발 기본값") {
@@ -76,13 +76,20 @@ internal fun SettingsScreen(model: AppModel, nav: Navigator) {
                 }
             }
             Group("화면 설정") {
-                MenuRow(Icons.Filled.Info, "앱 테마", prefs.themeMode.label) { choosing = "theme" }
-                MenuRow(Icons.Filled.DateRange, "캘린더 주 시작", if (prefs.weekStartsOnSunday) "일요일" else "월요일") { choosing = "week" }
-                MenuRow(Icons.Filled.Info, "글자 크기", "시스템 설정 따름") {
-                    context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS))
+                Box(Modifier.guideAnchor(GuideStep.THEME)) {
+                    MenuRow(Icons.Filled.Info, "앱 테마", prefs.themeMode.label) { choosing = "theme" }
+                }
+                Box(Modifier.guideAnchor(GuideStep.WEEK_START)) {
+                    MenuRow(Icons.Filled.DateRange, "캘린더 주 시작", if (prefs.weekStartsOnSunday) "일요일" else "월요일") { choosing = "week" }
+                }
+                Box(Modifier.guideAnchor(GuideStep.FONT)) {
+                    MenuRow(Icons.Filled.Info, "글자 크기", "시스템 설정 따름") {
+                        context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS))
+                    }
                 }
             }
             Group("도움말") {
+                MenuRow(Icons.Filled.Info, "사용법 다시 보기", onClick = showHomeGuide)
                 MenuRow(Icons.Filled.Email, "건의사항") { nav.open(Page.Suggestion) }
                 MenuRow(Icons.Filled.ThumbUp, "처음 안내 다시 보기") { nav.open(Page.Permissions) }
             }

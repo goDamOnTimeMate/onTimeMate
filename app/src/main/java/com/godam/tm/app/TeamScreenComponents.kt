@@ -5,7 +5,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -26,11 +24,6 @@ import com.godam.tm.R
 internal fun BrandHeader() {
     Text("onTimeMate", Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.headlineSmall,
         fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
-}
-
-@Composable
-internal fun MateIllustration() {
-    Image(painterResource(R.drawable.schedule_mate), null, Modifier.size(68.dp))
 }
 
 @Composable

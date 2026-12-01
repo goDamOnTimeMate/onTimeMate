@@ -26,7 +26,7 @@ import java.time.YearMonth
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CalendarMonthPicker(initial: YearMonth, dismiss: () -> Unit, select: (YearMonth) -> Unit) {
+internal fun CalendarMonthPicker(initial: YearMonth, dismiss: () -> Unit, guide: Boolean = false, select: (YearMonth) -> Unit) {
     var yearText by rememberSaveable { mutableStateOf(initial.year.toString()) }
     var month by rememberSaveable { mutableIntStateOf(initial.monthValue) }
     val year = yearText.toIntOrNull()?.takeIf { it in 1900..2100 }
@@ -36,6 +36,7 @@ internal fun CalendarMonthPicker(initial: YearMonth, dismiss: () -> Unit, select
         title = { Text("연도·월 선택") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (guide) Text("연도를 입력하고 아래에서 월을 선택해 보세요. 변경하지 않으려면 취소해도 돼요.")
                 OutlinedTextField(
                     yearText, { yearText = it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(),
                     label = { Text("연도") }, singleLine = true, isError = year == null,

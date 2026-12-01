@@ -34,6 +34,8 @@ class SharedPreferenceStore(context: Context, name: String = "settings") : Prefe
                 .putString("alarmSoundMode", value.alarmSoundMode.name)
                 .putBoolean("sunday", value.weekStartsOnSunday)
                 .putBoolean("permissionsShown", value.permissionsShown)
+                .putBoolean("homeGuideSeen", value.homeGuideSeen)
+                .putStringSet("seenFeatureGuides", value.seenFeatureGuides)
                 .putString("mascot", value.mascot?.name)
                 .putString("themeMode", value.themeMode.name)
                 .remove("mateId")
@@ -61,6 +63,8 @@ class SharedPreferenceStore(context: Context, name: String = "settings") : Prefe
                 ?: base.alarmSoundMode,
             weekStartsOnSunday = prefs.getBoolean("sunday", base.weekStartsOnSunday),
             permissionsShown = prefs.getBoolean("permissionsShown", base.permissionsShown),
+            homeGuideSeen = prefs.getBoolean("homeGuideSeen", prefs.getBoolean("permissionsShown", false)),
+            seenFeatureGuides = prefs.getStringSet("seenFeatureGuides", null)?.toSet().orEmpty(),
             mascot = MascotKind.entries.firstOrNull { it.name == prefs.getString("mascot", null) }
                 ?: MascotKind.entries.firstOrNull { it.name.equals(prefs.getString("mateId", null), ignoreCase = true) },
             themeMode = AppThemeMode.entries.firstOrNull { it.name == prefs.getString("themeMode", null) }

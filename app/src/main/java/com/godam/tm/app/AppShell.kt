@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.godam.tm.DetailLink
@@ -128,6 +129,36 @@ internal fun AppShell(
         model.message?.let { snackbar.showSnackbar(it); model.message = null }
     }
     val page = stack.lastOrNull()
+    var calendarGuide by rememberSaveable { mutableStateOf<GuideStep?>(null) }
+    var calendarGuideDismissed by rememberSaveable { mutableStateOf(false) }
+    var replayRegistration by rememberSaveable { mutableStateOf(false) }
+    val guideAnchors = remember { GuideAnchors() }
+    val calendarGuideEligible = CALENDAR_GUIDE_ID !in prefs.seenFeatureGuides && !calendarGuideDismissed
+    LaunchedEffect(page, tab, registerDay, link, prefs.permissionsShown, calendarGuideEligible) {
+        if (page == null && registerDay == null && link == null && prefs.permissionsShown &&
+            calendarGuide == null && calendarGuideEligible) {
+            if (tab == Tab.CALENDAR) calendarGuide = GuideStep.SETTINGS
+            else if (tab == Tab.HOME && !prefs.homeGuideSeen) calendarGuide = GuideStep.ENTRY
+        }
+    }
+    fun finishCalendarGuide(keepRegistrationReplay: Boolean = false) {
+        calendarGuide = null
+        calendarGuideDismissed = true
+        if (!keepRegistrationReplay) replayRegistration = false
+        if (calendarGuideEligible) model.markFeatureGuideSeen(CALENDAR_GUIDE_ID)
+        if (!prefs.homeGuideSeen) model.markHomeGuideSeen()
+    }
+    fun returnFromSettings() {
+        calendarGuide = GuideStep.RETURN_TODAY
+    }
+    val appGuide = calendarGuide?.takeIf { step ->
+        registerDay == null && link == null && when (step) {
+            GuideStep.ENTRY -> page == null && tab == Tab.HOME
+            GuideStep.THEME, GuideStep.WEEK_START, GuideStep.FONT, GuideStep.SETTINGS_BACK -> page == Page.Settings
+            GuideStep.MONTH_PICKER, GuideStep.WEEKLY_FORM, GuideStep.WEEKLY_BACK -> false
+            else -> page == null && tab == Tab.CALENDAR
+        }
+    }
     fun go(destination: String) {
         when (destination) {
             "back" -> nav.back()
@@ -145,6 +176,8 @@ internal fun AppShell(
     var exitPressedAt by remember(tab, page, registerDay) { mutableLongStateOf(-2000L) }
     BackHandler {
         when {
+            appGuide != null && page == Page.Settings -> { nav.back(); returnFromSettings() }
+            appGuide != null -> finishCalendarGuide()
             // 알림 상세만 닫을 때는 뒤에 열려 있는 편집이나 등록을 그대로 둔다.
             page is Page.Detail && page.fromNotification -> nav.back()
             page != null -> request("back")
@@ -167,47 +200,93 @@ internal fun AppShell(
             }, enabled = !model.busy) { Text("버리기") } },
             dismissButton = { TextButton({ pendingDestination = null }) { Text("계속 작성") } })
     }
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            if (page != Page.Permissions || prefs.permissionsShown)
-                BottomTabs(tab, { request(it.name) }) { request("register") }
-        },
-    ) { inset ->
-        Box(Modifier.padding(inset).fillMaxSize()) {
-            holder.SaveableStateProvider(page?.encode() ?: tab.name) {
-                when (page) {
-                    null -> when (tab) {
-                        Tab.HOME -> HomeScreen(model, nav, lookup)
-                        Tab.CALENDAR -> CalendarScreen(model, nav, LocalDate.ofEpochDay(calendarDay),
-                            registerWeekly = {
-                                registerWeekly = true
-                                registerDay = it.toEpochDay()
-                            },
-                            select = { calendarDay = it.toEpochDay() },
-                        )
-                        Tab.TODO -> TodoScreen(model, LocalDate.ofEpochDay(calendarDay)) { calendarDay = it.toEpochDay() }
-                        Tab.MY -> MyScreen(model, nav, changeMate = { editingMate = true })
+    CompositionLocalProvider(LocalGuideAnchors provides guideAnchors, LocalGuideStep provides appGuide) {
+        Box(Modifier.fillMaxSize()) {
+            Scaffold(
+                modifier = if (appGuide != null) Modifier.semantics { hideFromAccessibility() } else Modifier,
+                snackbarHost = { SnackbarHost(snackbar) },
+                bottomBar = {
+                    if (page != Page.Permissions || prefs.permissionsShown)
+                        BottomTabs(tab, { next ->
+                            if (calendarGuide == GuideStep.ENTRY && next == Tab.CALENDAR) calendarGuide = GuideStep.SETTINGS
+                            request(next.name)
+                        }, { request("register") })
+                },
+            ) { inset ->
+                Box(Modifier.padding(inset).fillMaxSize()) {
+                    holder.SaveableStateProvider(page?.encode() ?: tab.name) {
+                        when (page) {
+                            null -> when (tab) {
+                                Tab.HOME -> HomeScreen(model, nav, lookup)
+                                Tab.CALENDAR -> CalendarScreen(model, nav, LocalDate.ofEpochDay(calendarDay),
+                                    registerWeekly = {
+                                        registerWeekly = true
+                                        registerDay = it.toEpochDay()
+                                    },
+                                    select = { calendarDay = it.toEpochDay() },
+                                    guideMove = { expected, next ->
+                                        if (calendarGuide == expected) {
+                                            if (next == null) finishCalendarGuide(keepRegistrationReplay = true)
+                                            else calendarGuide = next
+                                        }
+                                    },
+                                    pickerGuide = calendarGuide == GuideStep.MONTH_PICKER,
+                                )
+                                Tab.TODO -> TodoScreen(model, LocalDate.ofEpochDay(calendarDay)) { calendarDay = it.toEpochDay() }
+                                Tab.MY -> MyScreen(model, nav, changeMate = { editingMate = true })
+                            }
+                            is Page.Detail -> DetailScreen(model, nav, page)
+                            is Page.Edit -> EditScreen(model, page.id, onDirty = { markDirty(page.encode(), it) }, close = { nav.close(page) }) { saved ->
+                                val parent = stack.getOrNull(stack.lastIndexOf(page) - 1)
+                                nav.close(page)
+                                if (parent is Page.Detail && parent.id == page.id && parent.day == page.day && !saved.occursOn(page.day))
+                                    nav.close(parent)
+                            }
+                            Page.Settings -> SettingsScreen(model, nav, showHomeGuide = {
+                                replayRegistration = true
+                                calendarGuide = GuideStep.ENTRY
+                                nav.select(Tab.HOME)
+                            }, guideBack = {
+                                nav.back()
+                                if (calendarGuide in setOf(GuideStep.THEME, GuideStep.WEEK_START, GuideStep.FONT, GuideStep.SETTINGS_BACK)) {
+                                    returnFromSettings()
+                                }
+                            })
+                            Page.Suggestion -> SuggestionScreen(model, { markDirty(page.encode(), it) }) { request("back") }
+                            Page.Permissions -> PermissionScreen(model, nav, permissionTools)
+                        }
                     }
-                    is Page.Detail -> DetailScreen(model, nav, page)
-                    is Page.Edit -> EditScreen(model, page.id, onDirty = { markDirty(page.encode(), it) }, close = { nav.close(page) }) { saved ->
-                        val parent = stack.getOrNull(stack.lastIndexOf(page) - 1)
-                        nav.close(page)
-                        if (parent is Page.Detail && parent.id == page.id && parent.day == page.day && !saved.occursOn(page.day))
-                            nav.close(parent)
-                    }
-                    Page.Settings -> SettingsScreen(model, nav)
-                    Page.Suggestion -> SuggestionScreen(model, { markDirty(page.encode(), it) }) { request("back") }
-                    Page.Permissions -> PermissionScreen(model, nav, permissionTools)
                 }
+            }
+            if (appGuide != null) {
+                SpotlightGuide(appGuide, guideAnchors,
+                    progress = appGuide.calendarProgress,
+                    skip = { finishCalendarGuide() },
+                    next = {
+                        if (calendarGuide == appGuide) calendarGuide = when (appGuide) {
+                            GuideStep.THEME -> GuideStep.WEEK_START
+                            GuideStep.WEEK_START -> GuideStep.FONT
+                            GuideStep.FONT -> GuideStep.SETTINGS_BACK
+                            GuideStep.DAY_LIST -> GuideStep.ADD
+                            else -> appGuide
+                        }
+                    },
+                )
             }
         }
     }
     if (!notificationOpen) registerDay?.let { day ->
         holder.SaveableStateProvider("registration") {
-            RegisterSheet(model, LocalDate.ofEpochDay(day), weekly = registerWeekly, onDirty = { markDirty("registration", it) }, close = {
+            RegisterSheet(model, LocalDate.ofEpochDay(day), weekly = registerWeekly,
+                weeklyPreview = calendarGuide == GuideStep.WEEKLY_FORM,
+                replayGuide = replayRegistration && calendarGuide != GuideStep.WEEKLY_FORM,
+                skipCalendarGuide = { finishCalendarGuide() }, onDirty = { markDirty("registration", it) }, close = {
                 markDirty("registration", false)
                 registerDay = null
+                if (calendarGuide == GuideStep.WEEKLY_FORM) {
+                    calendarDay = model.today().toEpochDay()
+                    calendarGuide = GuideStep.TODAY
+                } else replayRegistration = false
                 holder.removeState("registration")
             })
         }
@@ -218,9 +297,11 @@ internal fun AppShell(
 private fun BottomTabs(current: Tab, select: (Tab) -> Unit, add: () -> Unit) {
     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, tonalElevation = 0.dp) {
         TabItem(Tab.HOME, Icons.Filled.Home, current, select)
-        TabItem(Tab.CALENDAR, Icons.Filled.DateRange, current, select)
+        TabItem(Tab.CALENDAR, Icons.Filled.DateRange, current, select,
+            Modifier.guideAnchor(GuideStep.ENTRY) { select(Tab.CALENDAR) })
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            FilledIconButton(onClick = add, modifier = Modifier.size(52.dp).semantics { contentDescription = "일정 추가" },
+            FilledIconButton(onClick = add, modifier = Modifier.size(52.dp)
+                .semantics { contentDescription = "일정 추가" },
                 shape = CircleShape) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(28.dp))
             }
@@ -231,10 +312,12 @@ private fun BottomTabs(current: Tab, select: (Tab) -> Unit, add: () -> Unit) {
 }
 
 @Composable
-private fun RowScope.TabItem(tab: Tab, icon: ImageVector, current: Tab, select: (Tab) -> Unit) {
+private fun RowScope.TabItem(tab: Tab, icon: ImageVector, current: Tab, select: (Tab) -> Unit,
+                             modifier: Modifier = Modifier) {
     NavigationBarItem(
         selected = tab == current,
         onClick = { select(tab) },
+        modifier = modifier,
         icon = { Icon(icon, contentDescription = null) },
         label = { Text(tab.label) },
         colors = NavigationBarItemDefaults.colors(
