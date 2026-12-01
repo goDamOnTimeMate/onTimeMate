@@ -231,14 +231,13 @@ internal class AppModel(
         }
     }
 
-    fun markHomeGuideSeen() = launch("사용법 완료 상태를 저장하지 못했어요.") {
-        settings.save(settings.now().copy(homeGuideSeen = true))
-    }
-
-    fun markFeatureGuideSeen(id: String) = launch("사용법 완료 상태를 저장하지 못했어요.") {
+    fun markFeatureGuideSeen(id: String, skipped: Boolean = false) = launch("사용법 완료 상태를 저장하지 못했어요.") {
         val current = settings.now()
         if (id !in current.seenFeatureGuides) {
-            settings.save(current.copy(seenFeatureGuides = current.seenFeatureGuides + id))
+            settings.save(current.copy(
+                seenFeatureGuides = current.seenFeatureGuides + id,
+                skippedFeatureGuides = if (skipped) current.skippedFeatureGuides + id else current.skippedFeatureGuides,
+            ))
         }
     }
 

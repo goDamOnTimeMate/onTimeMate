@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -17,8 +18,11 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,7 +50,14 @@ internal fun List<TaskItem>.grouped(today: LocalDate): TaskGroups {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun TodoScreen(model: AppModel, day: LocalDate, selectDay: (LocalDate) -> Unit) {
+internal fun TodoScreen(
+    model: AppModel,
+    day: LocalDate,
+    selectDay: (LocalDate) -> Unit,
+    guideMove: (GuideStep, GuideStep) -> Unit = { _, _ -> },
+    onCompletionTarget: (Boolean) -> Unit = {},
+    onGuideCheck: () -> Unit = {},
+) {
     val rows by model.rows.collectAsState()
     val prefs by model.prefs.collectAsState()
     val today = model.today()
@@ -55,7 +66,29 @@ internal fun TodoScreen(model: AppModel, day: LocalDate, selectDay: (LocalDate) 
     var showDone by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var formOpen by rememberSaveable { mutableStateOf(true) }
+    val formState = rememberSaveableStateHolder()
+    val guideStep = LocalGuideStep.current
     val tasks = model.tasks.filter { (!filterByDate || it.day == day) && matchesCompletionFilter(it.completed, filter) }
+    val firstOpen = if (showPreparations) null else tasks.filterNot { it.completed }.minByOrNull { it.day }
+    val listState = rememberLazyListState()
+    SideEffect { onCompletionTarget(firstOpen != null) }
+    LaunchedEffect(guideStep, firstOpen?.id) {
+        when (guideStep) {
+            GuideStep.TODO_DATE -> {
+                showPreparations = false
+                filter = 0
+                listState.scrollToItem(0)
+            }
+            GuideStep.TODO_ADD, GuideStep.TODO_INPUT -> listState.scrollToItem(1)
+            GuideStep.TODO_CHECK -> if (firstOpen != null) {
+                val index = if (filterByDate) 2 + tasks.indexOf(firstOpen) else 3
+                listState.scrollToItem(index)
+            }
+            else -> Unit
+        }
+    }
+    val guidedTaskId = firstOpen?.id.takeIf { guideStep == GuideStep.TODO_CHECK }
 
     Column(Modifier.fillMaxSize()) {
         TabTitle("준비물 · 할 일")
@@ -64,6 +97,8 @@ internal fun TodoScreen(model: AppModel, day: LocalDate, selectDay: (LocalDate) 
         }
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = listState,
+            userScrollEnabled = guideStep == null,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -72,9 +107,12 @@ internal fun TodoScreen(model: AppModel, day: LocalDate, selectDay: (LocalDate) 
                     FilterChip(showPreparations, { showPreparations = true }, label = { Text("준비물") })
                     FilterChip(!showPreparations, { showPreparations = false }, label = { Text("할 일") })
                     val label = if (showPreparations || filterByDate) dayLabel(day, today) else "날짜 선택"
-                    ScheduleDateButton(day, label) {
+                    ScheduleDateButton(day, label, buttonModifier = { open ->
+                        Modifier.guideAnchor(GuideStep.TODO_DATE, action = open)
+                    }) {
                         selectDay(it)
                         if (!showPreparations) filterByDate = true
+                        guideMove(GuideStep.TODO_DATE, GuideStep.TODO_ADD)
                     }
                     if (!showPreparations && filterByDate) TextButton({ filterByDate = false }) { Text("모든 날짜") }
                 }
@@ -88,22 +126,34 @@ internal fun TodoScreen(model: AppModel, day: LocalDate, selectDay: (LocalDate) 
                 preparationItems(model, rows, day, filter)
             } else {
                 item {
-                    AddTask(if (filterByDate) day else today, rows, !model.busy) { name, date, scheduleId, added ->
-                        model.addTask(name, date, scheduleId) {
-                            if (filterByDate) selectDay(date)
-                            added()
+                    val openForm = {
+                        formOpen = true
+                        guideMove(GuideStep.TODO_ADD, GuideStep.TODO_INPUT)
+                    }
+                    if (!formOpen || guideStep == GuideStep.TODO_ADD) {
+                        OutlinedButton(openForm, Modifier.fillMaxWidth().guideAnchor(GuideStep.TODO_ADD, action = openForm)) {
+                            Text("할 일 추가")
+                        }
+                    } else {
+                        formState.SaveableStateProvider("task-input") {
+                            AddTask(if (filterByDate) day else today, rows, !model.busy, collapse = { formOpen = false }) { name, date, scheduleId, added ->
+                                model.addTask(name, date, scheduleId) {
+                                    if (filterByDate) selectDay(date)
+                                    added()
+                                }
+                            }
                         }
                     }
                 }
                 if (tasks.isEmpty()) item { EmptyNote("표시할 할 일이 없어요.") }
                 val edit: (TaskItem) -> Unit = { editing = it.id }
                 if (filterByDate) {
-                    taskItems(tasks, rows, today, model, edit)
+                    taskItems(tasks, rows, today, model, edit, guidedTaskId, onGuideCheck)
                 } else {
                     val groups = tasks.grouped(today)
-                    section("기한 지난 할 일", groups.overdue, rows, today, model, edit)
-                    section("오늘", groups.today, rows, today, model, edit)
-                    section("다가오는 할 일", groups.later, rows, today, model, edit)
+                    section("기한 지난 할 일", groups.overdue, rows, today, model, edit, guidedTaskId, onGuideCheck)
+                    section("오늘", groups.today, rows, today, model, edit, guidedTaskId, onGuideCheck)
+                    section("다가오는 할 일", groups.later, rows, today, model, edit, guidedTaskId, onGuideCheck)
                     if (groups.done.isNotEmpty() && filter == 0) item {
                         Row(Modifier.fillMaxWidth().clickable { showDone = !showDone }.padding(top = 12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
@@ -154,19 +204,24 @@ private fun LazyListScope.preparationItems(model: AppModel, rows: List<Schedule>
 }
 
 private fun LazyListScope.section(title: String, tasks: List<TaskItem>, rows: List<Schedule>, today: LocalDate,
-                                 model: AppModel, edit: (TaskItem) -> Unit) {
+                                 model: AppModel, edit: (TaskItem) -> Unit, guidedTaskId: String?, onGuideCheck: () -> Unit) {
     if (tasks.isEmpty()) return
     item(key = "header-$title") {
         Text(title, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
             color = if (title.startsWith("기한")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
     }
-    taskItems(tasks, rows, today, model, edit)
+    taskItems(tasks, rows, today, model, edit, guidedTaskId, onGuideCheck)
 }
 
 private fun LazyListScope.taskItems(tasks: List<TaskItem>, rows: List<Schedule>, today: LocalDate,
-                                   model: AppModel, edit: (TaskItem) -> Unit) {
+                                   model: AppModel, edit: (TaskItem) -> Unit, guidedTaskId: String? = null, onGuideCheck: () -> Unit = {}) {
     items(tasks, key = { it.id }) { task ->
-        TaskLine(task, today, rows.find { it.id == task.scheduleId }, toggle = { model.toggleTask(task) }) {
+        val toggle = {
+            model.toggleTask(task)
+            if (task.id == guidedTaskId) onGuideCheck()
+        }
+        TaskLine(task, today, rows.find { it.id == task.scheduleId }, toggle = toggle,
+            checkboxModifier = if (task.id == guidedTaskId) Modifier.guideAnchor(GuideStep.TODO_CHECK, action = toggle) else Modifier) {
             IconButton({ edit(task) }, enabled = !model.busy) {
                 Icon(Icons.Filled.Edit, contentDescription = "${task.name} 수정")
             }
@@ -179,8 +234,10 @@ private fun LazyListScope.taskItems(tasks: List<TaskItem>, rows: List<Schedule>,
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddTask(today: LocalDate, schedules: List<Schedule>, enabled: Boolean,
+private fun AddTask(today: LocalDate, schedules: List<Schedule>, enabled: Boolean, collapse: () -> Unit,
                     add: (String, LocalDate, String?, () -> Unit) -> Unit) {
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var name by rememberSaveable { mutableStateOf("") }
     var day by rememberSaveable(today.toEpochDay()) { mutableLongStateOf(today.toEpochDay()) }
     var linkedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -193,10 +250,12 @@ private fun AddTask(today: LocalDate, schedules: List<Schedule>, enabled: Boolea
         add(name, date, linkedId) {
             name = ""
             linkedId = null
+            focus.clearFocus()
+            keyboard?.hide()
         }
     }
     Panel {
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
+        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().guideAnchor(GuideStep.TODO_INPUT), enabled = enabled, singleLine = true,
             label = { Text("할 일 이름") }, isError = error != null, supportingText = error?.let { { Text(it) } },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { submit() }))
         Spacer(Modifier.height(8.dp))
@@ -205,6 +264,9 @@ private fun AddTask(today: LocalDate, schedules: List<Schedule>, enabled: Boolea
             Button(::submit, enabled = canSubmit) { Text("추가") }
         }
         TaskScheduleButton(schedules, date, linkedId, enabled) { linkedId = it }
+        if (name.isBlank() && linkedId == null && date == today) {
+            TextButton(collapse, Modifier.align(Alignment.End)) { Text("입력 접기") }
+        }
     }
 }
 

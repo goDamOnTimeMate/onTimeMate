@@ -38,9 +38,20 @@ import androidx.compose.ui.unit.dp
 
 internal const val CALENDAR_GUIDE_ID = "calendar-tour-v2"
 internal const val REGISTER_GUIDE_ID = "register-tour-v2"
+internal const val HOME_ADD_GUIDE_ID = "home-add-tour"
+internal const val TODO_GUIDE_ID = "todo-tour"
+internal const val TODO_CHECK_GUIDE_ID = "todo-check-tour"
+
+internal enum class GuideReplay(val label: String) {
+    HOME("홈"), CALENDAR("캘린더"), REGISTER("일정 등록"), TODO("할 일"),
+}
 
 internal enum class GuideStep(val title: String, val detail: String, val action: String? = null) {
-    ENTRY("캘린더부터 둘러볼까요?", "날짜별 일정과 반복 등록 방법을 함께 살펴봐요.", "캘린더 탭을 눌러보세요."),
+    HOME_ADD("새 일정을 등록해볼까요?", "홈에서도 수업이나 약속을 바로 추가할 수 있어요.", "일정 추가 버튼을 눌러보세요."),
+    TODO_DATE("날짜별로 할 일을 확인해요", "날짜를 선택하면 그날의 할 일을 볼 수 있어요.", "날짜 선택을 눌러보세요."),
+    TODO_ADD("해야 할 일을 적어보세요", "과제나 챙겨야 할 일을 간단하게 기록할 수 있어요.", "할 일 추가를 눌러보세요."),
+    TODO_INPUT("무엇을 해야 하나요?", "할 일을 입력한 뒤 추가해주세요."),
+    TODO_CHECK("끝낸 일은 체크해요", "완료한 항목을 체크하면 남은 일을 쉽게 확인할 수 있어요.", "체크박스를 눌러보세요."),
     SETTINGS("나에게 편한 캘린더로", "앱 테마, 한 주의 시작 요일, 글자 크기를 바꿀 수 있어요.", "설정 버튼을 눌러보세요."),
     THEME("앱 테마", "보기 편한 앱 테마를 선택할 수 있어요."),
     WEEK_START("캘린더 주 시작", "한 주를 어떤 요일부터 표시할지 정할 수 있어요."),
@@ -56,14 +67,13 @@ internal enum class GuideStep(val title: String, val detail: String, val action:
     DAY_LIST("이 날짜의 일정이에요", "달력에서 선택한 날짜의 일정이 여기에 표시돼요."),
     ADD("새 일정을 추가해볼까요?", "선택한 날짜에 새로운 일정을 등록할 수 있어요.", "일정 등록 버튼을 눌러보세요."),
     NAME("어떤 일정인가요?", "수업이나 약속처럼 기억하기 쉬운 이름을 입력해요."),
-    DATE_TIME("언제 도착해야 하나요?", "일정 날짜와 도착해야 할 시각을 확인해 주세요."),
-    REPEAT("반복되는 일정도 간편하게", "매주 같은 일정이라면 반복할 요일을 선택하세요."),
+    DATE_TIME("날짜와 시간을 확인해주세요", "일정 날짜와 도착해야 할 시각을 설정해요."),
+    REPEAT("매주 같은 일정이 있나요?", "반복할 요일을 선택하면 매번 등록하지 않아도 돼요."),
     PREPARATION("준비와 이동 시간을 알려주세요", "준비 시간과 이동 시간을 입력하면 준비 시작 시각을 계산해요. 출발 알림 여부는 아래에서 설정할 수 있어요."),
     SAVE("준비되면 저장해주세요", "저장하면 캘린더에서 일정을 확인할 수 있어요.");
 
     val calendarProgress: String
         get() = when (this) {
-            ENTRY -> "앱 사용법"
             SETTINGS, THEME, WEEK_START, FONT, SETTINGS_BACK -> "캘린더 사용법  1 / 6"
             RETURN_TODAY -> "캘린더 사용법  2 / 6"
             MONTH, MONTH_PICKER -> "캘린더 사용법  3 / 6"
@@ -119,7 +129,7 @@ internal fun SpotlightGuide(
     var activated by remember(step) { mutableStateOf(false) }
     fun activate(action: (() -> Unit)?) {
         if (activated || action == null) return
-        activated = true
+        if (step != GuideStep.TODO_DATE) activated = true
         action()
     }
     val onTarget by rememberUpdatedState<(Offset) -> Unit> { point ->
@@ -185,7 +195,7 @@ internal fun SpotlightGuide(
                                 } else {
                                     TextButton({ activate(next) }, Modifier.align(Alignment.End).heightIn(min = 48.dp),
                                         colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFA6D8B9))) {
-                                        Text(if (step == GuideStep.SAVE) "안내 끝내기" else "다음")
+                                        Text(if (step == GuideStep.SAVE || step == GuideStep.TODO_INPUT) "안내 끝내기" else "다음")
                                     }
                                 }
                             }

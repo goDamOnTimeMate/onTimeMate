@@ -52,9 +52,9 @@ internal fun RegisterSheet(
         else -> null
     }
     val guideAnchors = remember { GuideAnchors() }
-    fun acknowledgeGuide() {
+    fun acknowledgeGuide(skipped: Boolean = false) {
         guideDismissed = true
-        model.markFeatureGuideSeen(REGISTER_GUIDE_ID)
+        model.markFeatureGuideSeen(REGISTER_GUIDE_ID, skipped)
     }
     val dirty by rememberUpdatedState(form != initial)
     SideEffect { onDirty(dirty) }
@@ -115,7 +115,7 @@ internal fun RegisterSheet(
                     SpotlightGuide(
                         guideStep, guideAnchors,
                         progress = if (weeklyPreview) guideStep.calendarProgress else "일정 등록 사용법  ${stepIndex + 1} / ${registerSteps.size}",
-                        skip = { if (weeklyPreview) skipCalendarGuide() else acknowledgeGuide() },
+                        skip = { if (weeklyPreview) skipCalendarGuide() else acknowledgeGuide(skipped = true) },
                         next = {
                             if (weeklyPreview) weeklyBack = true
                             else if (guideStep == GuideStep.SAVE) acknowledgeGuide()

@@ -132,37 +132,69 @@ internal fun AppShell(
     var calendarGuide by rememberSaveable { mutableStateOf<GuideStep?>(null) }
     var calendarGuideDismissed by rememberSaveable { mutableStateOf(false) }
     var replayRegistration by rememberSaveable { mutableStateOf(false) }
+    var replayHome by rememberSaveable { mutableStateOf(false) }
+    var homeGuideDismissed by rememberSaveable { mutableStateOf(false) }
+    var todoGuide by rememberSaveable { mutableStateOf<GuideStep?>(null) }
+    var todoIntroFinished by rememberSaveable { mutableStateOf(false) }
+    var todoGuideDismissed by rememberSaveable { mutableStateOf(false) }
+    var todoCheckAvailable by remember { mutableStateOf(false) }
     val guideAnchors = remember { GuideAnchors() }
     val calendarGuideEligible = CALENDAR_GUIDE_ID !in prefs.seenFeatureGuides && !calendarGuideDismissed
-    LaunchedEffect(page, tab, registerDay, link, prefs.permissionsShown, calendarGuideEligible) {
-        if (page == null && registerDay == null && link == null && prefs.permissionsShown &&
-            calendarGuide == null && calendarGuideEligible) {
-            if (tab == Tab.CALENDAR) calendarGuide = GuideStep.SETTINGS
-            else if (tab == Tab.HOME && !prefs.homeGuideSeen) calendarGuide = GuideStep.ENTRY
+    val guideCanStart = page == null && registerDay == null && link == null && prefs.permissionsShown
+    val showHomeAdd = guideCanStart && tab == Tab.HOME &&
+        (replayHome || (!homeGuideDismissed && HOME_ADD_GUIDE_ID !in prefs.seenFeatureGuides))
+    val todoIntroSeen = todoIntroFinished || TODO_GUIDE_ID in prefs.seenFeatureGuides
+    LaunchedEffect(guideCanStart, tab, calendarGuideEligible, todoIntroSeen, todoCheckAvailable,
+        prefs.seenFeatureGuides, todoGuideDismissed) {
+        if (guideCanStart && tab == Tab.CALENDAR && calendarGuide == null && calendarGuideEligible) {
+            calendarGuide = GuideStep.SETTINGS
+        }
+        if (guideCanStart && tab == Tab.TODO && todoGuide == null && !todoGuideDismissed) {
+            if (!todoIntroSeen) todoGuide = GuideStep.TODO_DATE
+            else if (todoCheckAvailable && TODO_GUIDE_ID !in prefs.skippedFeatureGuides &&
+                TODO_CHECK_GUIDE_ID !in prefs.seenFeatureGuides) todoGuide = GuideStep.TODO_CHECK
         }
     }
-    fun finishCalendarGuide(keepRegistrationReplay: Boolean = false) {
+    fun finishHomeGuide(skipped: Boolean) {
+        replayHome = false
+        homeGuideDismissed = true
+        model.markFeatureGuideSeen(HOME_ADD_GUIDE_ID, skipped)
+    }
+    fun finishTodoGuide(skipped: Boolean) {
+        todoGuide = null
+        todoGuideDismissed = true
+        model.markFeatureGuideSeen(TODO_GUIDE_ID, skipped)
+        model.markFeatureGuideSeen(TODO_CHECK_GUIDE_ID, skipped)
+    }
+    fun finishCalendarGuide(skipped: Boolean = false) {
         calendarGuide = null
         calendarGuideDismissed = true
-        if (!keepRegistrationReplay) replayRegistration = false
-        if (calendarGuideEligible) model.markFeatureGuideSeen(CALENDAR_GUIDE_ID)
-        if (!prefs.homeGuideSeen) model.markHomeGuideSeen()
+        if (calendarGuideEligible) model.markFeatureGuideSeen(CALENDAR_GUIDE_ID, skipped)
+    }
+    fun openHomeRegistration(day: LocalDate = model.today()) {
+        registerWeekly = false
+        registerDay = day.toEpochDay()
     }
     fun returnFromSettings() {
         calendarGuide = GuideStep.RETURN_TODAY
     }
-    val appGuide = calendarGuide?.takeIf { step ->
+    val calendarOnScreen = calendarGuide?.takeIf { step ->
         registerDay == null && link == null && when (step) {
-            GuideStep.ENTRY -> page == null && tab == Tab.HOME
             GuideStep.THEME, GuideStep.WEEK_START, GuideStep.FONT, GuideStep.SETTINGS_BACK -> page == Page.Settings
             GuideStep.MONTH_PICKER, GuideStep.WEEKLY_FORM, GuideStep.WEEKLY_BACK -> false
             else -> page == null && tab == Tab.CALENDAR
         }
     }
+    val todoOnScreen = todoGuide?.takeIf { guideCanStart && tab == Tab.TODO }
+    val appGuide = when {
+        showHomeAdd -> GuideStep.HOME_ADD
+        calendarOnScreen != null -> calendarOnScreen
+        else -> todoOnScreen
+    }
     fun go(destination: String) {
         when (destination) {
             "back" -> nav.back()
-            "register" -> nav.register(LocalDate.ofEpochDay(calendarDay))
+            "register" -> if (tab == Tab.HOME && page == null) openHomeRegistration() else nav.register(LocalDate.ofEpochDay(calendarDay))
             else -> nav.select(Tab.valueOf(destination))
         }
     }
@@ -177,7 +209,9 @@ internal fun AppShell(
     BackHandler {
         when {
             appGuide != null && page == Page.Settings -> { nav.back(); returnFromSettings() }
-            appGuide != null -> finishCalendarGuide()
+            appGuide == GuideStep.HOME_ADD -> finishHomeGuide(skipped = true)
+            todoOnScreen != null -> finishTodoGuide(skipped = true)
+            appGuide != null -> finishCalendarGuide(skipped = true)
             // 알림 상세만 닫을 때는 뒤에 열려 있는 편집이나 등록을 그대로 둔다.
             page is Page.Detail && page.fromNotification -> nav.back()
             page != null -> request("back")
@@ -207,17 +241,17 @@ internal fun AppShell(
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
                     if (page != Page.Permissions || prefs.permissionsShown)
-                        BottomTabs(tab, { next ->
-                            if (calendarGuide == GuideStep.ENTRY && next == Tab.CALENDAR) calendarGuide = GuideStep.SETTINGS
-                            request(next.name)
-                        }, { request("register") })
+                        BottomTabs(tab, { request(it.name) }, {
+                            if (showHomeAdd) finishHomeGuide(skipped = false)
+                            request("register")
+                        })
                 },
             ) { inset ->
                 Box(Modifier.padding(inset).fillMaxSize()) {
                     holder.SaveableStateProvider(page?.encode() ?: tab.name) {
                         when (page) {
                             null -> when (tab) {
-                                Tab.HOME -> HomeScreen(model, nav, lookup)
+                                Tab.HOME -> HomeScreen(model, nav, lookup, register = ::openHomeRegistration)
                                 Tab.CALENDAR -> CalendarScreen(model, nav, LocalDate.ofEpochDay(calendarDay),
                                     registerWeekly = {
                                         registerWeekly = true
@@ -226,13 +260,18 @@ internal fun AppShell(
                                     select = { calendarDay = it.toEpochDay() },
                                     guideMove = { expected, next ->
                                         if (calendarGuide == expected) {
-                                            if (next == null) finishCalendarGuide(keepRegistrationReplay = true)
+                                            if (next == null) finishCalendarGuide()
                                             else calendarGuide = next
                                         }
                                     },
                                     pickerGuide = calendarGuide == GuideStep.MONTH_PICKER,
                                 )
-                                Tab.TODO -> TodoScreen(model, LocalDate.ofEpochDay(calendarDay)) { calendarDay = it.toEpochDay() }
+                                Tab.TODO -> TodoScreen(model, LocalDate.ofEpochDay(calendarDay),
+                                    selectDay = { calendarDay = it.toEpochDay() },
+                                    guideMove = { expected, next -> if (todoGuide == expected) todoGuide = next },
+                                    onCompletionTarget = { todoCheckAvailable = it },
+                                    onGuideCheck = { finishTodoGuide(skipped = false) },
+                                )
                                 Tab.MY -> MyScreen(model, nav, changeMate = { editingMate = true })
                             }
                             is Page.Detail -> DetailScreen(model, nav, page)
@@ -242,10 +281,21 @@ internal fun AppShell(
                                 if (parent is Page.Detail && parent.id == page.id && parent.day == page.day && !saved.occursOn(page.day))
                                     nav.close(parent)
                             }
-                            Page.Settings -> SettingsScreen(model, nav, showHomeGuide = {
-                                replayRegistration = true
-                                calendarGuide = GuideStep.ENTRY
-                                nav.select(Tab.HOME)
+                            Page.Settings -> SettingsScreen(model, nav, replayGuide = { selected ->
+                                when (selected) {
+                                    GuideReplay.HOME -> { nav.select(Tab.HOME); replayHome = true }
+                                    GuideReplay.CALENDAR -> { nav.select(Tab.CALENDAR); calendarGuide = GuideStep.SETTINGS }
+                                    GuideReplay.REGISTER -> {
+                                        nav.select(Tab.HOME)
+                                        replayRegistration = true
+                                        openHomeRegistration()
+                                    }
+                                    GuideReplay.TODO -> {
+                                        nav.select(Tab.TODO)
+                                        todoGuideDismissed = false
+                                        todoGuide = GuideStep.TODO_DATE
+                                    }
+                                }
                             }, guideBack = {
                                 nav.back()
                                 if (calendarGuide in setOf(GuideStep.THEME, GuideStep.WEEK_START, GuideStep.FONT, GuideStep.SETTINGS_BACK)) {
@@ -260,9 +310,27 @@ internal fun AppShell(
             }
             if (appGuide != null) {
                 SpotlightGuide(appGuide, guideAnchors,
-                    progress = appGuide.calendarProgress,
-                    skip = { finishCalendarGuide() },
+                    progress = when (appGuide) {
+                        GuideStep.HOME_ADD -> "홈 사용법"
+                        GuideStep.TODO_DATE -> "할 일 사용법  1 / 4"
+                        GuideStep.TODO_ADD -> "할 일 사용법  2 / 4"
+                        GuideStep.TODO_INPUT -> "할 일 사용법  3 / 4"
+                        GuideStep.TODO_CHECK -> "할 일 사용법  4 / 4"
+                        else -> appGuide.calendarProgress
+                    },
+                    skip = {
+                        when {
+                            showHomeAdd -> finishHomeGuide(skipped = true)
+                            todoOnScreen != null -> finishTodoGuide(skipped = true)
+                            else -> finishCalendarGuide(skipped = true)
+                        }
+                    },
                     next = {
+                        if (appGuide == GuideStep.TODO_INPUT && todoGuide == appGuide) {
+                            todoIntroFinished = true
+                            model.markFeatureGuideSeen(TODO_GUIDE_ID)
+                            todoGuide = if (todoCheckAvailable) GuideStep.TODO_CHECK else null
+                        }
                         if (calendarGuide == appGuide) calendarGuide = when (appGuide) {
                             GuideStep.THEME -> GuideStep.WEEK_START
                             GuideStep.WEEK_START -> GuideStep.FONT
@@ -280,7 +348,7 @@ internal fun AppShell(
             RegisterSheet(model, LocalDate.ofEpochDay(day), weekly = registerWeekly,
                 weeklyPreview = calendarGuide == GuideStep.WEEKLY_FORM,
                 replayGuide = replayRegistration && calendarGuide != GuideStep.WEEKLY_FORM,
-                skipCalendarGuide = { finishCalendarGuide() }, onDirty = { markDirty("registration", it) }, close = {
+                skipCalendarGuide = { finishCalendarGuide(skipped = true) }, onDirty = { markDirty("registration", it) }, close = {
                 markDirty("registration", false)
                 registerDay = null
                 if (calendarGuide == GuideStep.WEEKLY_FORM) {
@@ -297,10 +365,10 @@ internal fun AppShell(
 private fun BottomTabs(current: Tab, select: (Tab) -> Unit, add: () -> Unit) {
     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, tonalElevation = 0.dp) {
         TabItem(Tab.HOME, Icons.Filled.Home, current, select)
-        TabItem(Tab.CALENDAR, Icons.Filled.DateRange, current, select,
-            Modifier.guideAnchor(GuideStep.ENTRY) { select(Tab.CALENDAR) })
+        TabItem(Tab.CALENDAR, Icons.Filled.DateRange, current, select)
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             FilledIconButton(onClick = add, modifier = Modifier.size(52.dp)
+                .guideAnchor(GuideStep.HOME_ADD, action = add)
                 .semantics { contentDescription = "일정 추가" },
                 shape = CircleShape) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(28.dp))
