@@ -61,6 +61,7 @@ internal data class ScheduleForm(
             repeatMask = repeatMask,
             departure = plan(),
             alertEnabled = alertEnabled,
+            color = original?.color ?: ScheduleColor.AUTO,
         )
     }
 

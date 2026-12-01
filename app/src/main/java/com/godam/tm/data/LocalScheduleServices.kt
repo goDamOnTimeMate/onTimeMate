@@ -45,6 +45,15 @@ internal class LocalScheduleServices(
             }
         }
 
+    suspend fun setScheduleColor(id: String, color: ScheduleColor) {
+        sharedSchedules.saveAndPublish {
+            access.write {
+                setScheduleColor(id, color)
+                loadAll() to Unit
+            }
+        }
+    }
+
     suspend fun excludeOccurrence(id: String, day: LocalDate) = coordinator.excludeOccurrence {
         sharedSchedules.saveAndPublish {
             access.write {

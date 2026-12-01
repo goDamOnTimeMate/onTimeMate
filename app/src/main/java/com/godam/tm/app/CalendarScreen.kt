@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -31,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.Schedule
+import com.godam.tm.domain.ScheduleColor
 import com.godam.tm.domain.timeLabel
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.platform.LocalDensity
@@ -77,6 +80,9 @@ internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate,
             Box(Modifier.width(4.dp).height(20.dp).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small))
             Text("캘린더", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (day != today) TextButton({ select(today) }) { Text("오늘") }
+            IconButton({ nav.open(Page.Settings) }) {
+                Icon(Icons.Filled.Settings, contentDescription = "캘린더 설정")
+            }
         }
         Surface(Modifier.fillMaxWidth().padding(horizontal = 8.dp), shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLowest) {
@@ -176,7 +182,10 @@ private fun MonthGrid(rows: List<Schedule>, month: YearMonth, selected: LocalDat
         Row(Modifier.fillMaxWidth()) {
             week.forEach { date ->
                 Box(Modifier.weight(1f).heightIn(min = minCellHeight).aspectRatio(1.1f), contentAlignment = Alignment.Center) {
-                    if (date != null) DayCell(date, rows.count { it.occursOn(date) }, date == selected, date == today) { select(date) }
+                    if (date != null) {
+                        val daily = rows.on(date).map { it.schedule.color }
+                        DayCell(date, daily, date == selected, date == today) { select(date) }
+                    }
                 }
             }
         }
@@ -195,10 +204,17 @@ private fun weekdayColor(label: String): Color = when (label) {
  * 일정이 있으면 날짜 아래에 점을 최대 세 개 찍는다.
  */
 @Composable
-private fun DayCell(date: LocalDate, count: Int, selected: Boolean, today: Boolean, select: () -> Unit) {
+private fun DayCell(date: LocalDate, markers: List<ScheduleColor>, selected: Boolean, today: Boolean, select: () -> Unit) {
     val shape = MaterialTheme.shapes.small
     val colors = MaterialTheme.colorScheme
     val selectionColor = colorResource(R.color.calendar_selection)
+    val todayColor = colorResource(R.color.calendar_today)
+    val cellColor = when {
+        today -> todayColor
+        selected -> colors.primaryContainer
+        else -> colors.surfaceContainerLowest
+    }
+    val lightInk = cellColor.luminance() < .3f
     val textColor = when {
         today -> colorResource(R.color.on_calendar_today)
         selected -> colors.onPrimaryContainer
@@ -209,7 +225,7 @@ private fun DayCell(date: LocalDate, count: Int, selected: Boolean, today: Boole
     Column(
         Modifier.fillMaxSize().clip(shape)
             .background(when {
-                today -> colorResource(R.color.calendar_today)
+                today -> todayColor
                 selected -> colors.primaryContainer
                 else -> Color.Transparent
             })
@@ -221,15 +237,16 @@ private fun DayCell(date: LocalDate, count: Int, selected: Boolean, today: Boole
             .clickable(onClick = select)
             .semantics {
                 this.selected = selected
-                contentDescription = "${date.monthValue}월 ${date.dayOfMonth}일" + (if (today) ", 오늘" else "") + ", 일정 ${count}개"
+                contentDescription = "${date.monthValue}월 ${date.dayOfMonth}일" + (if (today) ", 오늘" else "") + ", 일정 ${markers.size}개"
             },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Text(date.dayOfMonth.toString(), color = textColor, fontWeight = if (today || selected) FontWeight.Bold else FontWeight.Normal)
         if (today) Text(if (LocalDensity.current.fontScale > 1.5f) "오늘" else "TODAY", style = MaterialTheme.typography.labelSmall, color = textColor, maxLines = 1)
         Row(Modifier.height(8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-            repeat(count.coerceAtMost(3)) {
-                Box(Modifier.size(4.dp).background(if (today) textColor else colors.primary, CircleShape))
+            markers.take(3).forEach { marker ->
+                Box(Modifier.size(width = 7.dp, height = 4.dp)
+                    .background(marker.accent(lightInk, if (today) textColor else colors.primary), CircleShape))
             }
         }
     }
@@ -240,11 +257,12 @@ internal fun ScheduleRow(schedule: Schedule, index: Int, open: () -> Unit) {
     Surface(Modifier.fillMaxWidth().clickable(onClick = open), shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 1.dp) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            val accent = when (index % 3) {
+            val automatic = when (index % 3) {
                 0 -> MaterialTheme.colorScheme.tertiary
                 1 -> MaterialTheme.colorScheme.primary
                 else -> colorResource(R.color.on_offline_surface)
             }
+            val accent = schedule.color.accent(MaterialTheme.colorScheme.surfaceContainerLowest.luminance() < .3f, automatic)
             Box(Modifier.width(4.dp).height(36.dp).background(accent, MaterialTheme.shapes.small))
             Spacer(Modifier.width(12.dp))
             Text("${timeLabel(schedule.startMinute)}–${timeLabel(schedule.endMinute)}",

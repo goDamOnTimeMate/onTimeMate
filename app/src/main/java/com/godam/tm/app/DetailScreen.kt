@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -17,6 +19,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.*
@@ -33,6 +37,7 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
     val rows by model.rows.collectAsState()
     val schedule = rows.find { it.id == id }?.takeIf { it.occursOn(day) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var choosingColor by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
         PageBar(if (page.fromNotification) "출발 확인" else "일정 상세", nav.back) {
@@ -65,11 +70,46 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
                     }
                 }
             }
+            val colors = MaterialTheme.colorScheme
+            OutlinedButton({ choosingColor = true }, Modifier.fillMaxWidth(), enabled = !model.busy) {
+                Box(Modifier.size(12.dp).background(
+                    schedule.color.accent(colors.surface.luminance() < .3f, colors.primary), CircleShape))
+                Spacer(Modifier.width(8.dp))
+                Text("일정 색상 · ${schedule.color.label}")
+            }
             DepartureTimeline(Occurrence(schedule, day), model.clock.zone) { nav.open(Page.Edit(id, day)) }
             AlarmStatus(model, schedule, day, nav)
             Checklist(model, schedule, day) { nav.open(Page.Edit(id, day)) }
             OutlinedButton({ nav.open(Page.Edit(id, day)) }, Modifier.fillMaxWidth()) { Text("제목·이동 수단·시간 수정") }
         }
+    }
+
+    if (choosingColor && schedule != null) {
+        val colors = MaterialTheme.colorScheme
+        AlertDialog(
+            onDismissRequest = { choosingColor = false },
+            title = { Text("일정 색상") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+                    if (schedule.repeatMask != 0) Text("이 반복 일정의 모든 날짜에 적용돼요.")
+                    ScheduleColor.entries.forEach { option ->
+                        val selected = option == schedule.color
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .selectable(selected, role = Role.RadioButton) {
+                                choosingColor = false
+                                if (!selected) model.setScheduleColor(id, option)
+                            }.padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(16.dp).background(
+                                option.accent(colors.surfaceContainerHigh.luminance() < .3f, colors.primary), CircleShape))
+                            Text(option.label, Modifier.weight(1f).padding(start = 12.dp))
+                            RadioButton(selected, onClick = null)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ choosingColor = false }) { Text("닫기") } },
+        )
     }
 
     if (confirmDelete && schedule != null) {

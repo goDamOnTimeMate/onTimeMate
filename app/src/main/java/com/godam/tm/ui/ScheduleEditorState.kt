@@ -13,6 +13,7 @@ import com.godam.tm.domain.Schedule
 import com.godam.tm.domain.DepartureFavorite
 import com.godam.tm.domain.FavoriteTemplates
 import com.godam.tm.domain.ScheduleDraft
+import com.godam.tm.domain.ScheduleColor
 import org.json.JSONObject
 import java.time.LocalDate
 import java.util.UUID
@@ -68,6 +69,7 @@ private fun ScheduleDraft.toBundle() = Bundle().apply {
     putInt("repeat", repeatMask)
     putString("plan", departure?.toJson()?.toString())
     putBoolean("alerts", alertEnabled)
+    putString("color", color.name)
 }
 
 private fun Bundle.scheduleDraft() = ScheduleDraft(
@@ -79,4 +81,5 @@ private fun Bundle.scheduleDraft() = ScheduleDraft(
     repeatMask = getInt("repeat"),
     departure = getString("plan")?.let { JSONObject(it).readPlan() },
     alertEnabled = getBoolean("alerts"),
+    color = ScheduleColor.fromStored(getString("color")),
 )

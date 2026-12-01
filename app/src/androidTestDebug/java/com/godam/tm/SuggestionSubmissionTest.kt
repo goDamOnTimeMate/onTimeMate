@@ -80,10 +80,15 @@ class SuggestionSubmissionTest {
             app.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { old ->
                 old.execSQL("CREATE TABLE suggestion_draft (id INTEGER PRIMARY KEY CHECK(id = 1), content TEXT NOT NULL CHECK(length(content) <= 2000))")
                 old.execSQL("INSERT INTO suggestion_draft (id, content) VALUES (1, ?)", arrayOf(content))
+                old.execSQL("""CREATE TABLE schedules (
+                    id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, date INTEGER NOT NULL,
+                    start_minute INTEGER NOT NULL, end_minute INTEGER NOT NULL, location TEXT NOT NULL DEFAULT '',
+                    repeat_mask INTEGER NOT NULL DEFAULT 0, departure TEXT, alert_enabled INTEGER NOT NULL DEFAULT 1
+                )""")
                 old.version = 6
             }
             val queued = ScheduleDatabase(app, name).use { database ->
-                assertEquals(7, database.readableDatabase.version)
+                assertEquals(8, database.readableDatabase.version)
                 assertEquals(SavedSuggestion(content), database.suggestionState())
                 database.queueSuggestion(content)
             }
