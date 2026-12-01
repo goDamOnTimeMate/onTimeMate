@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.MascotKind
@@ -25,6 +26,7 @@ internal fun MascotSpeech(
     imageSize: Dp,
     modifier: Modifier = Modifier,
     featured: Boolean = false,
+    textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
 ) {
     val colors = MaterialTheme.colorScheme
     val dark = colors.background.luminance() < 0.5f
@@ -51,7 +53,7 @@ internal fun MascotSpeech(
                 shape = RoundedCornerShape(16.dp),
             ) {
                 Text(message, Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = textStyle,
                     fontWeight = if (featured) FontWeight.Medium else null)
             }
         }

@@ -21,20 +21,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.godam.tm.TmApplication
 import com.godam.tm.DetailLink
 import com.godam.tm.app.AppModel
 import com.godam.tm.app.InlineProblem
-import com.godam.tm.app.MateIllustration
+import com.godam.tm.app.MascotPose
+import com.godam.tm.app.MascotSpeech
 import com.godam.tm.app.Occurrence
 import com.godam.tm.app.OfflineNotice
 import com.godam.tm.app.Panel
 import com.godam.tm.app.minutesLabel
 import com.godam.tm.data.GeocoderPlaceSearch
 import com.godam.tm.domain.timeLabel
+import com.godam.tm.domain.MascotKind
 import com.godam.tm.scheduleDetailLink
 import com.godam.tm.ui.TmTheme
 import kotlinx.coroutines.delay
@@ -115,38 +117,62 @@ class AlarmActivity : ComponentActivity() {
 private val clock = DateTimeFormatter.ofPattern("HH:mm")
 private val alarmDate = DateTimeFormatter.ofPattern("M월 d일 (E)", Locale.KOREAN)
 
+private val MascotKind.alarmGreeting: String
+    get() = when (this) {
+        MascotKind.CIRCLE -> "준비할 시간이에요. 하나씩 같이 챙겨볼까요?"
+        MascotKind.TRIANGLE -> "준비할 시간이에요. 목록을 하나씩 확인해요!"
+        MascotKind.SQUARE -> "준비를 시작해요. 챙길 것부터 확인해 볼까요?"
+    }
+
 @Composable
 private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, close: () -> Unit) {
     val rows by model.rows.collectAsState()
+    val prefs by model.prefs.collectAsState()
     val ringing by AlarmRingingService.ringing.collectAsState()
     val schedule = rows.find { it.id == id && it.occursOn(day) }
     val now by produceState(model.clock.instant()) { while (true) { delay(1_000); value = model.clock.instant() } }
     val zone = model.clock.zone
 
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxSize(), color = colors.primaryContainer) {
-        Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+    Surface(Modifier.fillMaxSize(), color = colors.background) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
+            .wrapContentWidth().widthIn(max = 540.dp).fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(clock.format(now.atZone(zone)), fontSize = 60.sp, fontWeight = FontWeight.Light)
-            Text(alarmDate.format(now.atZone(zone)))
+            Text(alarmDate.format(now.atZone(zone)), color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+            Text(clock.format(now.atZone(zone)), style = MaterialTheme.typography.displayMedium,
+                fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             if (schedule == null) {
                 Text(if (model.loaded) "이 날짜에는 일정이 없어요." else "일정을 불러오는 중이에요…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(close, Modifier.fillMaxWidth()) { Text("닫기") }
                 return@Column
             }
             val occurrence = Occurrence(schedule, day)
-            Panel {
-                Text("onTimeMate", style = MaterialTheme.typography.labelLarge)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("준비를 시작할 시간이에요", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(schedule.title, fontWeight = FontWeight.SemiBold)
-                        occurrence.prepareAt(zone)?.let { Text("권장 출발 시각 ${clock.format(it.atZone(zone))}") }
-                    }
-                    MateIllustration()
+            Panel(color = colors.primaryContainer) {
+                Text("onTimeMate · 출발 알람", style = MaterialTheme.typography.labelLarge,
+                    color = colors.onPrimaryContainer)
+                Spacer(Modifier.height(8.dp))
+                val mascot = prefs.mascot
+                if (mascot != null) {
+                    MascotSpeech(mascot, MascotPose.CHECK, mascot.alarmGreeting, imageSize = 92.dp,
+                        featured = true, textStyle = MaterialTheme.typography.titleMedium)
+                } else {
+                    Text("준비를 시작할 시간이에요", style = MaterialTheme.typography.titleLarge,
+                        color = colors.onPrimaryContainer, fontWeight = FontWeight.Bold)
                 }
-                Surface(color = colors.primaryContainer, shape = MaterialTheme.shapes.small) {
-                    Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                Spacer(Modifier.height(10.dp))
+                Text(schedule.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                    color = colors.onPrimaryContainer)
+                Spacer(Modifier.height(10.dp))
+                Surface(color = colors.surfaceContainerLowest, shape = MaterialTheme.shapes.medium) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        occurrence.prepareAt(zone)?.let {
+                            Text("권장 출발 시각", style = MaterialTheme.typography.labelLarge,
+                                color = colors.onSurfaceVariant)
+                            Text(clock.format(it.atZone(zone)), style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold, color = colors.primary)
+                        }
                         Text("${timeLabel(schedule.startMinute)}까지 ${schedule.location.ifBlank { "도착" }}")
                         occurrence.leaveAt(zone)?.let { Text("${clock.format(it.atZone(zone))} 출발") }
                         val summary = if (model.preparationError) "준비물 상태 확인 필요" else model.preparations.summary(id, day).label
