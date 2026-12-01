@@ -44,6 +44,28 @@ internal class AppModel(
     var calendarLoad by mutableStateOf(CalendarLoad.LOADING); private set
     var loaded by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
+    var mascotSaving by mutableStateOf(false); private set
+    var mascotSaveError by mutableStateOf(false); private set
+
+    fun saveMascot(kind: MascotKind, done: () -> Unit) {
+        if (mascotSaving) return
+        mascotSaving = true
+        mascotSaveError = false
+        viewModelScope.launch {
+            try {
+                queue.withLock { settings.save(settings.now().copy(mascot = kind)) }
+                done()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                mascotSaveError = true
+            } finally {
+                mascotSaving = false
+            }
+        }
+    }
+
+    fun clearMascotError() { mascotSaveError = false }
     private var failedScheduleId by mutableStateOf<String?>(null)
     /** 화면 아래 스낵바로 한 번 보여 주고 지운다. */
     var message by mutableStateOf<String?>(null)

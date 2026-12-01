@@ -108,7 +108,6 @@ internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate,
             }
             if (daily.isEmpty()) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    MateIllustration()
                     EmptyNote("이 날은 일정이 없어요. + 버튼으로 바로 등록할 수 있어요.")
                     Button({ nav.register(day) }, Modifier.fillMaxWidth()) { Text("＋ 일정 등록") }
                 }
@@ -120,6 +119,16 @@ internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate,
                 OutlinedButton({ showAll = !showAll }, Modifier.fillMaxWidth()) {
                     Text(if (showAll) "접기" else "자세히 보기 (${daily.size - PREVIEW}개 더)")
                 }
+            }
+        }
+        if (load == CalendarLoad.READY) prefs.mascot?.let { kind ->
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                MascotSpeech(kind, MascotPose.WAVE, kind.calendarGreeting, imageSize = 136.dp,
+                    modifier = Modifier.padding(12.dp), featured = true)
             }
         }
     }

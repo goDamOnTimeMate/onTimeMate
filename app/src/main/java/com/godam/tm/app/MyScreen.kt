@@ -28,7 +28,7 @@ import com.godam.tm.BuildConfig
 import com.godam.tm.domain.AlarmPhase
 
 @Composable
-internal fun MyScreen(model: AppModel, nav: Navigator) {
+internal fun MyScreen(model: AppModel, nav: Navigator, changeMate: () -> Unit = {}) {
     val prefs by model.prefs.collectAsState()
     val rows by model.rows.collectAsState()
     val alerts by model.alerts.collectAsState()
@@ -45,7 +45,9 @@ internal fun MyScreen(model: AppModel, nav: Navigator) {
         Panel(Modifier.padding(horizontal = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-                    Text(prefs.nickname.take(1).ifBlank { "?" }, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                    val mascot = prefs.mascot
+                    if (mascot != null) MascotImage(mascot, MascotPose.WAVE, Modifier.size(52.dp))
+                    else Text(prefs.nickname.take(1).ifBlank { "?" }, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary)
                 }
                 Spacer(Modifier.width(14.dp))
@@ -61,6 +63,11 @@ internal fun MyScreen(model: AppModel, nav: Navigator) {
                 Stat("남은 할 일", "${openTasks}개", Modifier.weight(1f))
                 Stat("제때 출발", "${departed}번", Modifier.weight(1f))
             }
+        }
+        Spacer(Modifier.height(16.dp))
+        Panel(Modifier.padding(horizontal = 16.dp)) {
+            MenuRow(null, "나의 메이트", prefs.mascot?.let { "${it.shape} · ${it.title}" },
+                accent = false, onClick = changeMate)
         }
         Spacer(Modifier.height(16.dp))
         Panel(Modifier.padding(horizontal = 16.dp)) {

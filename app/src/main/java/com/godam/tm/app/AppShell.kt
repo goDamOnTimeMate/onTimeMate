@@ -55,6 +55,22 @@ internal fun AppShell(
             dirtyForms = ArrayList(if (dirty) dirtyForms + key else dirtyForms - key)
     }
     var pendingDestination by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingMate by rememberSaveable { mutableStateOf(false) }
+
+    if (editingMate || (prefs.mascot == null && link == null && stack.none { it is Page.Detail && it.fromNotification })) {
+        val close = { editingMate = false; model.clearMascotError() }
+        BackHandler(enabled = editingMate || model.mascotSaving) {
+            if (!model.mascotSaving) close()
+        }
+        MateSelectionScreen(
+            initialMate = prefs.mascot,
+            saving = model.mascotSaving,
+            saveError = model.mascotSaveError,
+            onCancel = close.takeIf { editingMate },
+            onConfirm = { model.saveMascot(it, close) },
+        )
+        return
+    }
 
     val nav = remember {
         fun close(page: Page) {
@@ -171,7 +187,7 @@ internal fun AppShell(
                             select = { calendarDay = it.toEpochDay() },
                         )
                         Tab.TODO -> TodoScreen(model, LocalDate.ofEpochDay(calendarDay)) { calendarDay = it.toEpochDay() }
-                        Tab.MY -> MyScreen(model, nav)
+                        Tab.MY -> MyScreen(model, nav, changeMate = { editingMate = true })
                     }
                     is Page.Detail -> DetailScreen(model, nav, page)
                     is Page.Edit -> EditScreen(model, page.id, onDirty = { markDirty(page.encode(), it) }, close = { nav.close(page) }) { saved ->

@@ -21,7 +21,7 @@ class SharedPreferenceStore(context: Context, name: String = "settings") : Prefe
 
     override suspend fun save(value: UserPreferences) {
         withContext(Dispatchers.IO) {
-            prefs.edit()
+            check(prefs.edit()
                 .putInt("prepare", value.departure.preparationMinutes)
                 .putString("mode", value.departure.mode.name)
                 .putString("tone", value.notificationTone.name)
@@ -34,7 +34,10 @@ class SharedPreferenceStore(context: Context, name: String = "settings") : Prefe
                 .putString("alarmSoundMode", value.alarmSoundMode.name)
                 .putBoolean("sunday", value.weekStartsOnSunday)
                 .putBoolean("permissionsShown", value.permissionsShown)
-                .commit()
+                .putString("mascot", value.mascot?.name)
+                .putString("themeMode", value.themeMode.name)
+                .remove("mateId")
+                .commit()) { "Settings write failed" }
         }
         current.value = value
     }
@@ -58,6 +61,10 @@ class SharedPreferenceStore(context: Context, name: String = "settings") : Prefe
                 ?: base.alarmSoundMode,
             weekStartsOnSunday = prefs.getBoolean("sunday", base.weekStartsOnSunday),
             permissionsShown = prefs.getBoolean("permissionsShown", base.permissionsShown),
+            mascot = MascotKind.entries.firstOrNull { it.name == prefs.getString("mascot", null) }
+                ?: MascotKind.entries.firstOrNull { it.name.equals(prefs.getString("mateId", null), ignoreCase = true) },
+            themeMode = AppThemeMode.entries.firstOrNull { it.name == prefs.getString("themeMode", null) }
+                ?: base.themeMode,
         )
     }
 }
