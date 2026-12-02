@@ -5,25 +5,47 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import com.godam.tm.R
 
 @Composable
 internal fun BrandHeader() {
-    Text("onTimeMate", Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.headlineSmall,
-        fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+    val title = remember {
+        buildAnnotatedString {
+            appendInlineContent("pocket-watch", "o")
+            append("nTimeMate")
+        }
+    }
+    val watch = InlineTextContent(Placeholder(0.87.em, 1.05.em, PlaceholderVerticalAlign.AboveBaseline)) {
+        Image(painterResource(R.drawable.splash_watch), contentDescription = null,
+            modifier = Modifier.fillMaxSize().padding(end = 2.dp))
+    }
+    val color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.White
+        else colorResource(R.color.launcher_green)
+    Text(title, Modifier.padding(vertical = 12.dp), inlineContent = mapOf("pocket-watch" to watch),
+        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = color)
 }
 
 @Composable
