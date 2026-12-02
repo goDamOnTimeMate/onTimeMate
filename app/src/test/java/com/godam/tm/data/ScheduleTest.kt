@@ -10,6 +10,14 @@ class ScheduleTest {
     private val monday = LocalDate.of(2026, 11, 16)
     private fun schedule(mask: Int = 0) = Schedule(title = "강의", date = monday, startMinute = 540, endMinute = 600, repeatMask = mask)
 
+    @Test fun scheduleColorsReadLegacyPresetsAndRoundTripCustomValues() {
+        val custom = ScheduleColor.custom("#20a493")!!
+        assertEquals("#20A493", custom.name)
+        assertEquals(custom, ScheduleColor.fromStored(custom.name))
+        assertEquals(ScheduleColor.GREEN, ScheduleColor.fromStored("GREEN"))
+        assertNull(ScheduleColor.custom("#FFAA"))
+    }
+
     @Test fun singleScheduleOnlyOccursOnItsDate() {
         assertTrue(schedule().occursOn(monday))
         assertFalse(schedule().occursOn(monday.plusWeeks(1)))

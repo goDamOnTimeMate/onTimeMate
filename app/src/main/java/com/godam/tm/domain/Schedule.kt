@@ -5,11 +5,37 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 
-enum class ScheduleColor(val label: String) {
-    AUTO("자동"), GREEN("초록"), BLUE("파랑"), PURPLE("보라"), PINK("분홍"), AMBER("노랑");
+sealed interface ScheduleColor {
+    val name: String
+    val label: String
+
+    enum class Preset(override val label: String) : ScheduleColor {
+        AUTO("자동"), GREEN("초록"), BLUE("파랑"), PURPLE("보라"), PINK("분홍"), AMBER("노랑")
+    }
+
+    data class Custom(val rgb: Int) : ScheduleColor {
+        init { require(rgb in 0..0xFFFFFF) }
+        override val name: String get() = "#" + rgb.toString(16).padStart(6, '0').uppercase()
+        override val label: String get() = name
+    }
 
     companion object {
-        fun fromStored(value: String?): ScheduleColor = entries.firstOrNull { it.name == value } ?: AUTO
+        val AUTO = Preset.AUTO
+        val GREEN = Preset.GREEN
+        val BLUE = Preset.BLUE
+        val PURPLE = Preset.PURPLE
+        val PINK = Preset.PINK
+        val AMBER = Preset.AMBER
+        val entries = Preset.entries
+
+        fun custom(value: String): Custom? {
+            val digits = value.trim().removePrefix("#")
+            if (digits.length != 6 || digits.any { it !in "0123456789ABCDEFabcdef" }) return null
+            return Custom(digits.toInt(16))
+        }
+
+        fun fromStored(value: String?): ScheduleColor =
+            entries.firstOrNull { it.name == value } ?: value?.let(::custom) ?: AUTO
     }
 }
 

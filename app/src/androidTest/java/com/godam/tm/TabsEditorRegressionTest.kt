@@ -167,6 +167,36 @@ class TabsEditorRegressionTest {
         ui.onNode(nameField).performTextReplacement(text)
     }
 
+    @Test fun crowdedHomeCollapsesUpcomingAndCanApplyAnExtraColor() = withSchedules { upcoming, _ ->
+        val store = app.localSchedules.schedules
+        val today = LocalDate.now(app.clock)
+        val extraToday = (0..3).map { index ->
+            Schedule(title = "홈 미리보기 테스트 ${index + 1}", date = today,
+                startMinute = 60 * index, endMinute = 60 * index + 30, alertEnabled = false)
+        }
+        try {
+            runBlocking { extraToday.forEach { store.save(it, true) } }
+            ActivityScenario.launch(MainActivity::class.java).use {
+                seen("오늘 일정")
+                val home = ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("오늘 일정")))
+                val expand = hasContentDescription("다음 일정 펼치기")
+                home.performScrollToNode(expand)
+                ui.onNodeWithText(upcoming.title).assertDoesNotExist()
+                ui.onNode(expand).performClick()
+                home.performScrollToNode(hasText(upcoming.title))
+                ui.onNodeWithText(upcoming.title).performClick()
+                seen("일정 상세")
+                ui.onNodeWithText("일정 색상 · 자동").performClick()
+                ui.onNodeWithText("색상 추가").performClick()
+                ui.onNodeWithText("민트").performClick()
+                ui.onNodeWithText("적용").performClick()
+                seen("일정 색상 · #20A493")
+            }
+        } finally {
+            runBlocking { extraToday.forEach { store.delete(it.id) } }
+        }
+    }
+
     private fun open(schedule: Schedule) = Intent(app, MainActivity::class.java)
         .putExtra("scheduleId", schedule.id).putExtra("day", schedule.date.toString())
         .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)

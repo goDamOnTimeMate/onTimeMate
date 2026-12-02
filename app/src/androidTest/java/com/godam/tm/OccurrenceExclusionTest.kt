@@ -54,9 +54,11 @@ class OccurrenceExclusionTest {
                 it.save(series, true)
                 assertTrue(it.find(series.id)!!.occursOn(day))
                 it.save(series.copy(repeatStart = day, repeatEnd = day.plusWeeks(1)), false)
+                it.setScheduleColor(series.id, ScheduleColor.Custom(0x20A493))
             }
             ScheduleDatabase(context, name).use {
                 val limited = it.find(series.id)!!
+                assertEquals(ScheduleColor.Custom(0x20A493), limited.color)
                 assertEquals(day, limited.repeatStart)
                 assertEquals(day.plusWeeks(1), limited.repeatEnd)
                 assertFalse(limited.occursOn(day.minusWeeks(1)))
