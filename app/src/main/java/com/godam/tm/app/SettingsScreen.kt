@@ -35,7 +35,7 @@ private val prepareChoices = listOf(0, 10, 15, 20, 30, 45, 60)
 
 /** 마이 → 설정. 새 일정의 기본값과 알림, 화면 표시를 바꾼다. */
 @Composable
-internal fun SettingsScreen(model: AppModel, nav: Navigator, replayGuide: (GuideReplay) -> Unit, guideBack: () -> Unit = nav.back) {
+internal fun SettingsScreen(model: AppModel, nav: Navigator, guideBack: () -> Unit = nav.back) {
     val prefs by model.prefs.collectAsState()
     val alerts by model.alerts.collectAsState()
     val context = LocalContext.current
@@ -88,19 +88,12 @@ internal fun SettingsScreen(model: AppModel, nav: Navigator, replayGuide: (Guide
                     }
                 }
             }
-            Group("도움말") {
-                MenuRow(Icons.Filled.Info, "사용법 다시 보기") { choosing = "guide" }
-                MenuRow(Icons.Filled.Email, "건의사항") { nav.open(Page.Suggestion) }
-                MenuRow(Icons.Filled.ThumbUp, "처음 안내 다시 보기") { nav.open(Page.Permissions) }
-            }
             Text("onTimeMate ${BuildConfig.VERSION_NAME}", Modifier.fillMaxWidth().padding(vertical = 12.dp), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
         }
     }
 
     when (choosing) {
-        "guide" -> ChoiceDialog("사용법 다시 보기", GuideReplay.entries.map { it.label }, -1,
-            dismiss = { choosing = null }) { replayGuide(GuideReplay.entries[it]) }
         "theme" -> ChoiceDialog("앱 테마", AppThemeMode.entries.map { it.label }, prefs.themeMode.ordinal,
             dismiss = { choosing = null }) { index ->
             model.updatePrefs { it.copy(themeMode = AppThemeMode.entries[index]) }
@@ -128,6 +121,25 @@ internal fun SettingsScreen(model: AppModel, nav: Navigator, replayGuide: (Guide
             model.updatePrefs { it.copy(origin = place) }
         }
     }
+}
+
+@Composable
+internal fun HelpScreen(nav: Navigator, replayGuide: (GuideReplay) -> Unit) {
+    var choosingGuide by rememberSaveable { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize()) {
+        PageBar("도움말", nav.back)
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp)) {
+            Group("도움말") {
+                MenuRow(Icons.Filled.Info, "사용법 다시 보기") { choosingGuide = true }
+                MenuRow(Icons.Filled.Email, "건의사항") { nav.open(Page.Suggestion) }
+                MenuRow(Icons.Filled.ThumbUp, "처음 안내 다시 보기") { nav.open(Page.Permissions) }
+            }
+        }
+    }
+
+    if (choosingGuide) ChoiceDialog("사용법 다시 보기", GuideReplay.entries.map { it.label }, -1,
+        dismiss = { choosingGuide = false }) { replayGuide(GuideReplay.entries[it]) }
 }
 
 @Composable

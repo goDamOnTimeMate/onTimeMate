@@ -291,7 +291,13 @@ internal fun AppShell(
                                 if (parent is Page.Detail && parent.id == page.id && parent.day == page.day && !saved.occursOn(page.day))
                                     nav.close(parent)
                             }
-                            Page.Settings -> SettingsScreen(model, nav, replayGuide = { selected ->
+                            Page.Settings -> SettingsScreen(model, nav, guideBack = {
+                                nav.back()
+                                if (calendarGuide in setOf(GuideStep.THEME, GuideStep.WEEK_START, GuideStep.FONT, GuideStep.SETTINGS_BACK)) {
+                                    returnFromSettings()
+                                }
+                            })
+                            Page.Help -> HelpScreen(nav, replayGuide = { selected ->
                                 when (selected) {
                                     GuideReplay.HOME -> { nav.select(Tab.HOME); replayHome = true }
                                     GuideReplay.CALENDAR -> { nav.select(Tab.CALENDAR); calendarGuide = GuideStep.SETTINGS }
@@ -305,11 +311,6 @@ internal fun AppShell(
                                         todoGuideDismissed = false
                                         todoGuide = GuideStep.TODO_DATE
                                     }
-                                }
-                            }, guideBack = {
-                                nav.back()
-                                if (calendarGuide in setOf(GuideStep.THEME, GuideStep.WEEK_START, GuideStep.FONT, GuideStep.SETTINGS_BACK)) {
-                                    returnFromSettings()
                                 }
                             })
                             Page.Suggestion -> SuggestionScreen(model, { markDirty(page.encode(), it) }) { request("back") }

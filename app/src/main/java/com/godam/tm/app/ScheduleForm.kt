@@ -41,13 +41,6 @@ internal data class ScheduleForm(
         }
     }
 
-    /** 출발지와 장소 좌표가 모두 있으면 직선거리로 이동 시간을 어림한다. */
-    fun guess(): Int? {
-        val from = origin.point ?: GeoPoint.parse(origin.text) ?: return null
-        val to = place.point ?: GeoPoint.parse(place.text) ?: return null
-        return guessTravelMinutes(from, to, mode)
-    }
-
     fun toSchedule(id: String = original?.id ?: UUID.randomUUID().toString()): Schedule {
         val arrival = arrivalMinute.coerceIn(0, 1438)
         val duration = original?.let { it.endMinute - it.startMinute } ?: 60

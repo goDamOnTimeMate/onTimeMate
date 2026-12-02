@@ -84,11 +84,6 @@ internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, model: 
         OutlinedTextField(form.prepMinutes, { edit(form.copy(prepMinutes = it.filter(Char::isDigit).take(3))) },
             Modifier.weight(1f), enabled = enabled, label = { Text("준비 시간(분)") }, singleLine = true, keyboardOptions = number)
     }
-    form.guess()?.let { minutes ->
-        if (form.travelMinutes != minutes.toString()) {
-            AssistChip({ edit(form.copy(travelMinutes = minutes.toString())) }, { Text("거리로 어림하면 약 ${minutes}분 · 적용") }, enabled = enabled)
-        }
-    }
     var recentResult by remember { mutableStateOf<com.godam.tm.domain.TravelEstimate?>(null) }
     var lookupProblem by remember { mutableStateOf<String?>(null) }
     fun requestLookup(force: Boolean) {
