@@ -258,7 +258,7 @@ internal fun AppShell(
                     holder.SaveableStateProvider(page?.encode() ?: tab.name) {
                         when (page) {
                             null -> when (tab) {
-                                Tab.HOME -> HomeScreen(model, nav, lookup, register = ::openHomeRegistration)
+                                Tab.HOME -> HomeScreen(model, nav, lookup)
                                 Tab.CALENDAR -> CalendarScreen(model, nav, LocalDate.ofEpochDay(calendarDay),
                                     registerWeekly = {
                                         registerWeekly = true

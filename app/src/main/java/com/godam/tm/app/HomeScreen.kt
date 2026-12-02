@@ -7,6 +7,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,7 +28,6 @@ internal fun HomeScreen(
     model: AppModel,
     nav: Navigator,
     lookup: DepartureLookupUi = DepartureLookupUi.Saved,
-    register: (java.time.LocalDate) -> Unit = nav.register,
 ) {
     val rows by model.rows.collectAsState()
     val prefs by model.prefs.collectAsState()
@@ -37,6 +38,11 @@ internal fun HomeScreen(
     val today = now.atZone(zone).toLocalDate()
     val next = rows.upcoming(now, zone)
     val todayRows = rows.on(today)
+    val futureRows = remember(rows, today) { rows.upcomingFrom(today.plusDays(1), limit = 3) }
+    val showUpcomingByDefault = todayRows.size <= 3
+    var showUpcoming by rememberSaveable(today.toEpochDay(), showUpcomingByDefault) {
+        mutableStateOf(showUpcomingByDefault)
+    }
     var showAllToday by rememberSaveable(today.toEpochDay()) { mutableStateOf(false) }
     val openTasks = model.tasks.filter { !it.completed && !it.day.isAfter(today) }.sortedBy { it.day }
 
@@ -58,11 +64,9 @@ internal fun HomeScreen(
                         }
                         Text("다음 일정이 없어요", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text("일정을 등록하면 권장 출발 시각을 계산해 드려요.", style = MaterialTheme.typography.bodySmall)
-                        Spacer(Modifier.height(8.dp))
-                        Button({ register(today) }, Modifier.fillMaxWidth()) { Text("＋ 일정 등록") }
                     }
                 }
-            } else NextCard(model, next, now, today, lookup,
+            } else if (next.day == today) NextCard(model, next, now, today, lookup,
                 edit = { nav.open(Page.Edit(next.schedule.id, next.day)) },
                 open = { nav.open(Page.Detail(next.schedule.id, next.day)) })
         }
@@ -80,9 +84,27 @@ internal fun HomeScreen(
                 if (todayRows.size > 3) TextButton({ showAllToday = !showAllToday }) { Text(if (showAllToday) "접기" else "전체 일정 보기") }
             }
         }
-        if (next != null) item {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                FilledTonalButton({ register(today) }) { Text("일정 빠른 등록") }
+        if (model.loaded) item {
+            Panel {
+                if (futureRows.isEmpty()) {
+                    Text("다음 일정", style = MaterialTheme.typography.titleSmall)
+                    EmptyNote("예정된 다음 일정이 없어요.")
+                } else {
+                    MenuRow(Icons.Filled.DateRange, "다음 일정", accent = false, trailing = {
+                        Icon(
+                            if (showUpcoming) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                            contentDescription = if (showUpcoming) "다음 일정 접기" else "다음 일정 펼치기",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }) { showUpcoming = !showUpcoming }
+                    if (showUpcoming) futureRows.forEach { occurrence ->
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        MenuRow(null, occurrence.schedule.title,
+                            supportingText = "${dayLabel(occurrence.day, today)} · ${timeLabel(occurrence.time.startMinute)}") {
+                            nav.open(Page.Detail(occurrence.schedule.id, occurrence.day))
+                        }
+                    }
+                }
             }
         }
         item {
@@ -166,7 +188,10 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
             plan.estimate.fetchedAt?.let { timestamp ->
                 Text("마지막 조회 " + clockFormat.format(timestamp.atZone(zone)), style = MaterialTheme.typography.bodySmall)
             }
-        } else Text("이동 시간을 입력하면 권장 출발 시각을 볼 수 있어요.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            Text("이동 시간을 입력하면 권장 출발 시각을 볼 수 있어요.", style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(12.dp))
+        }
         if (lookup is DepartureLookupUi.Loading && lookup.scheduleId == schedule.id) {
             StateRows("준비도 계산 중", count = 1)
         } else {

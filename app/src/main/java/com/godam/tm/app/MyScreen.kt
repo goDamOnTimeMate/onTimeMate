@@ -92,13 +92,19 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 
 @Composable
 internal fun MenuRow(icon: ImageVector?, title: String, detail: String? = null, trailing: (@Composable () -> Unit)? = null,
-                     accent: Boolean = true, onClick: () -> Unit) {
+                     accent: Boolean = true, supportingText: String? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(14.dp))
         }
-        Text(title, Modifier.weight(1f), fontWeight = FontWeight.Medium, maxLines = 1)
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Medium, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            supportingText?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         if (trailing != null) trailing() else {
             // 설정값은 테마 강조색으로 표시하고, 마이 메뉴의 설명은 회색으로 둔다.
             detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1,
