@@ -3,7 +3,8 @@ package com.godam.tm
 import android.database.sqlite.SQLiteDatabase
 
 /** These fixtures start from the current schema before simulating older versions. */
-internal fun SQLiteDatabase.removeScheduleColorForLegacyFixture() {
+internal fun SQLiteDatabase.restoreLegacyScheduleSchema() {
+    execSQL("DROP TABLE schedule_occurrence_times")
     execSQL("""CREATE TABLE legacy_schedules (
         id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, date INTEGER NOT NULL,
         start_minute INTEGER NOT NULL, end_minute INTEGER NOT NULL, location TEXT NOT NULL DEFAULT '',

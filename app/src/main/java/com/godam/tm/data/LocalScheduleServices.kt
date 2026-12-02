@@ -63,6 +63,15 @@ internal class LocalScheduleServices(
         }
     }
 
+    suspend fun setOccurrenceTime(id: String, day: LocalDate, time: ScheduleTime) = coordinator.editOccurrenceTime(id, day) {
+        sharedSchedules.saveAndPublish {
+            access.write {
+                setOccurrenceTime(id, day, time)
+                loadAll() to Unit
+            }
+        }
+    }
+
     /** 알림 리시버가 예약 토큰으로 알림을 띄울 때 쓴다. */
     suspend fun deliver(id: String, token: String) = coordinator.deliver(id, token)
     suspend fun nudge(id: String, day: LocalDate, token: String, show: () -> Unit) =

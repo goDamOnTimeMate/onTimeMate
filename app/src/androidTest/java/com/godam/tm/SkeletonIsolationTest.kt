@@ -30,7 +30,8 @@ class SkeletonIsolationTest {
                     buildSet { while(it.moveToNext()) add(it.getString(0)) }
                 } - "android_metadata" - "sqlite_sequence"
                 assertEquals(setOf("schedules","route_estimates","departure_favorites","departure_alarms",
-                    "preparation_items","preparation_checks","tasks","suggestion_draft","schedule_exclusions"),names)
+                    "preparation_items","preparation_checks","tasks","suggestion_draft","schedule_exclusions",
+                    "schedule_occurrence_times"),names)
             }
         } finally { app.deleteDatabase(dbName) }
     }

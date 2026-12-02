@@ -173,7 +173,7 @@ private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, close: () -
                             Text(clock.format(it.atZone(zone)), style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold, color = colors.primary)
                         }
-                        Text("${timeLabel(schedule.startMinute)}까지 ${schedule.location.ifBlank { "도착" }}")
+                        Text("${timeLabel(occurrence.time.startMinute)}까지 ${schedule.location.ifBlank { "도착" }}")
                         occurrence.leaveAt(zone)?.let { Text("${clock.format(it.atZone(zone))} 출발") }
                         val summary = if (model.preparationError) "준비물 상태 확인 필요" else model.preparations.summary(id, day).label
                         val travel = schedule.departure?.let { "예상 이동 ${minutesLabel((it.estimate.seconds + 59) / 60)} · " }.orEmpty()

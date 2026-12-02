@@ -28,7 +28,9 @@ class LocalScheduleModelTest {
         val state = SavedStateHandle()
         lateinit var model: LocalScheduleModel
         main.runOnMainSync {
-            model = LocalScheduleModel(store, graph.app.scheduleRows, graph.app.alerts, state, day)
+            model = LocalScheduleModel(store, graph.app.scheduleRows, graph.app.alerts, state, day) { _, _, _ ->
+                error("Unexpected occurrence time edit")
+            }
             graph.rows.failNextSave = true
             model.beginEdit()
             model.editor.update(draft)
@@ -42,7 +44,9 @@ class LocalScheduleModelTest {
         // Recreate the model from the written keys, without retaining the first editor.
         val restored = SavedStateHandle(state.keys().associateWith { state.get<Any?>(it) })
         main.runOnMainSync {
-            model = LocalScheduleModel(store, graph.app.scheduleRows, graph.app.alerts, restored, day)
+            model = LocalScheduleModel(store, graph.app.scheduleRows, graph.app.alerts, restored, day) { _, _, _ ->
+                error("Unexpected occurrence time edit")
+            }
             assertEquals(draft, model.editor.draft)
             model.save()
         }

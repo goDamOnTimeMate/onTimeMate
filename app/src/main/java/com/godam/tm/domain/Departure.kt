@@ -105,8 +105,8 @@ fun nextPlannedSchedule(schedules: List<Schedule>, now: Instant, zone: ZoneId): 
     val today = now.atZone(zone).toLocalDate()
     return schedules.asSequence().filter { it.departure != null }.mapNotNull { schedule ->
         val first = nextOccurrence(schedule, today) ?: return@mapNotNull null
-        val day = if (arrivalAt(first, schedule.startMinute, zone) > now) first
+        val day = if (arrivalAt(first, schedule.timeOn(first).startMinute, zone) > now) first
         else nextOccurrence(schedule, first.plusDays(1)) ?: return@mapNotNull null
         schedule to day
-    }.minByOrNull { (schedule, day) -> arrivalAt(day, schedule.startMinute, zone) }
+    }.minByOrNull { (schedule, day) -> arrivalAt(day, schedule.timeOn(day).startMinute, zone) }
 }

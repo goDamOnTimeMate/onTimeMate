@@ -79,9 +79,11 @@ class DepartureAlarms(
     }
 
     internal suspend fun saveWithPreparations(id: String, persist: suspend () -> PreparationData): PreparationData =
-        mutate(id, persist)
+        mutate(id, action = persist)
 
-    internal suspend fun excludeOccurrence(persist: suspend () -> Unit) = mutate(null, persist)
+    internal suspend fun excludeOccurrence(persist: suspend () -> Unit) = mutate(null, action = persist)
+
+    internal suspend fun editOccurrenceTime(id: String, day: LocalDate, persist: suspend () -> Unit) = mutate(id, day, persist)
 
     internal suspend fun nudge(id: String, day: LocalDate, token: String, show: () -> Unit) = mutex.withLock {
         safely(Unit) {
@@ -100,11 +102,11 @@ class DepartureAlarms(
         schedules.refresh(original, estimate)
     }
 
-    private suspend fun <T> mutate(changedId: String?, action: suspend () -> T): T = mutex.withLock {
+    private suspend fun <T> mutate(changedId: String?, changedDay: LocalDate? = null, action: suspend () -> T): T = mutex.withLock {
         // DB 저장 뒤에 취소돼도 예전 OS 알람이 남지 않게 끝까지 정리한다.
         withContext(NonCancellable) {
             val result = action()
-            safely(Unit) { reconcile(changedId) }
+            safely(Unit) { reconcile(changedId, changedDay) }
             result
         }
     }
@@ -155,7 +157,7 @@ class DepartureAlarms(
                 return@safely false
             }
             val now = clock.instant()
-            val departure = departureAt(day, schedule.startMinute, clock.zone, plan)
+            val departure = departureAt(day, schedule.timeOn(day).startMinute, clock.zone, plan)
             withContext(NonCancellable) {
                 if (snooze) {
                     val alarm = DepartureAlarm(id, day, departure, now.plusSeconds(300), snoozed = true)
@@ -194,16 +196,20 @@ class DepartureAlarms(
     }
 
     private fun scheduledDeparture(schedule: Schedule, day: LocalDate, zone: ZoneId): Instant? =
-        schedule.departure?.takeIf { schedule.occursOn(day) }?.let { departureAt(day, schedule.startMinute, zone, it) }
+        schedule.departure?.takeIf { schedule.occursOn(day) }
+            ?.let { departureAt(day, schedule.timeOn(day).startMinute, zone, it) }
 
     private fun valid(schedule: Schedule, alarm: DepartureAlarm): Boolean =
         scheduledDeparture(schedule, alarm.day, clock.zone) == alarm.departure
 
     private suspend fun reconcile(
         changedId: String? = null,
+        changedDay: LocalDate? = null,
         discardPast: Boolean = false,
         timeZoneChanged: Boolean = false,
     ) {
+        fun changed(id: String, day: LocalDate) = changedId == id && (changedDay == null || changedDay == day)
+
         val rows = schedules.load()
         val now = clock.instant()
         val zone = clock.zone
@@ -223,8 +229,9 @@ class DepartureAlarms(
                 records.put(updated)
                 entries[entries.indexOf(entry)] = updated
             } else if (schedule == null || departure != entry.departure) {
-                delivery.cancel(entry.scheduleId)
-                if (schedule != null && entry.day in schedule.excludedDays) {
+                val editedDate = changedDay == entry.day && changedId == entry.scheduleId
+                if (!editedDate || entry.phase == AlarmPhase.WAITING) delivery.cancel(entry.scheduleId)
+                if (editedDate || entry.day in schedule?.excludedDays.orEmpty()) {
                     if (entry.phase == AlarmPhase.DELIVERED) delivery.dismissOccurrence(entry)
                 } else {
                     delivery.dismiss(entry.scheduleId)
@@ -234,7 +241,7 @@ class DepartureAlarms(
             } else if (schedule.repeatMask != 0 && entry.day < today.minusDays(7) && entry.trigger < now) {
                 records.remove(entry.scheduleId, entry.day)
                 entries.remove(entry)
-            } else if (entry.phase == AlarmPhase.WAITING && changedId != entry.scheduleId &&
+            } else if (entry.phase == AlarmPhase.WAITING && !changed(entry.scheduleId, entry.day) &&
                 entry.trigger <= (if (discardPast) now else now.minusSeconds(60))) {
                 val missed = entry.copy(phase = AlarmPhase.MISSED)
                 records.put(missed)
@@ -254,13 +261,13 @@ class DepartureAlarms(
             while (target == null && day != null && attempts++ <= saved.size + 1) {
                 val occurrence = day
                 val old = saved.find { it.day == occurrence }
-                val departure = departureAt(occurrence, schedule.startMinute, zone, schedule.departure)
+                val departure = departureAt(occurrence, schedule.timeOn(occurrence).startMinute, zone, schedule.departure)
                 val trigger = old?.trigger ?: maxOf(departure, now.plusSeconds(1))
                 // 리시버가 막 시작된 알람을 앱 화면 쪽 정리가 먼저 처리해 버리지 않게 한다.
                 val expired = if (old != null) old.trigger <= (if (discardPast) now else now.minusSeconds(60)) else departure <= now
                 when {
                     old != null && old.phase != AlarmPhase.WAITING -> Unit
-                    expired && changedId != schedule.id -> {
+                    expired && !changed(schedule.id, occurrence) -> {
                         val missed = (old ?: DepartureAlarm(schedule.id, occurrence, departure, trigger)).copy(phase = AlarmPhase.MISSED)
                         records.put(missed)
                     }

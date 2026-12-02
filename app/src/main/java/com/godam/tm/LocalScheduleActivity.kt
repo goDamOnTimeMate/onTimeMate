@@ -18,7 +18,8 @@ open class LocalScheduleActivity : ComponentActivity() {
             initializer {
                 val app = application as TmApplication
                 val services = app.localSchedules
-                LocalScheduleModel(services.schedules, services.scheduleRows, services.alerts, createSavedStateHandle(), LocalDate.now(app.clock))
+                LocalScheduleModel(services.schedules, services.scheduleRows, services.alerts, createSavedStateHandle(),
+                    LocalDate.now(app.clock), services::setOccurrenceTime)
             }
         }
     }

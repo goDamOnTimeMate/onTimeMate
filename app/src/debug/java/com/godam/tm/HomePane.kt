@@ -20,7 +20,7 @@ internal fun HomePane(model: SkeletonModel, open: (String) -> Unit, calculate: (
     }
     Text(row.title)
     row.departure?.let {
-        val time = departureAt(model.day, row.startMinute, clock.zone, it).atZone(clock.zone)
+        val time = departureAt(model.day, row.timeOn(model.day).startMinute, clock.zone, it).atZone(clock.zone)
         Text("권장 출발 ${time.format(DateTimeFormatter.ofPattern("HH:mm"))}")
         val seconds = java.time.Duration.between(clock.instant(), time.toInstant()).seconds
         Text(if (seconds > 0) "출발까지 ${(seconds + 59) / 60}분" else "지금 출발")
@@ -29,7 +29,7 @@ internal fun HomePane(model: SkeletonModel, open: (String) -> Unit, calculate: (
     Button({ open(row.id) }) { Text("일정 상세") }
     TextButton({ calculate(row.id) }) { Text("이동·출발 설정") }
     model.rows.filter { it.id != row.id && it.occursOn(model.day) }.forEach {
-        TextButton({ open(it.id) }) { Text("${timeLabel(it.startMinute)}  ${it.title}") }
+        TextButton({ open(it.id) }) { Text("${timeLabel(it.timeOn(model.day).startMinute)}  ${it.title}") }
     }
 }
 

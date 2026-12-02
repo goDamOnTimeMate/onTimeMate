@@ -140,7 +140,7 @@ internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate,
                 }
             }
             (if (showAll) daily else daily.take(PREVIEW)).forEachIndexed { index, occurrence ->
-                ScheduleRow(occurrence.schedule, index) { nav.open(Page.Detail(occurrence.schedule.id, day)) }
+                ScheduleRow(occurrence, index) { nav.open(Page.Detail(occurrence.schedule.id, day)) }
             }
             if (daily.size > PREVIEW) {
                 OutlinedButton({ showAll = !showAll }, Modifier.fillMaxWidth()) {
@@ -294,7 +294,9 @@ private fun DayCell(date: LocalDate, markers: List<ScheduleColor>, selected: Boo
 }
 
 @Composable
-internal fun ScheduleRow(schedule: Schedule, index: Int, open: () -> Unit) {
+private fun ScheduleRow(occurrence: Occurrence, index: Int, open: () -> Unit) {
+    val schedule = occurrence.schedule
+    val time = occurrence.time
     Surface(Modifier.fillMaxWidth().clickable(onClick = open), shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 1.dp) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -306,7 +308,7 @@ internal fun ScheduleRow(schedule: Schedule, index: Int, open: () -> Unit) {
             val accent = schedule.color.accent(MaterialTheme.colorScheme.surfaceContainerLowest.luminance() < .3f, automatic)
             Box(Modifier.width(4.dp).height(36.dp).background(accent, MaterialTheme.shapes.small))
             Spacer(Modifier.width(12.dp))
-            Text("${timeLabel(schedule.startMinute)}–${timeLabel(schedule.endMinute)}",
+            Text("${timeLabel(time.startMinute)}–${timeLabel(time.endMinute)}",
                 style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {

@@ -47,5 +47,9 @@ class DepartureTest {
         )
         val ended = recurring.copy(id = "one", date = day, repeatMask = 0)
         assertEquals(recurring to day.plusWeeks(1), nextPlannedSchedule(listOf(ended, recurring), now, zone))
+
+        val edited = recurring.copy(occurrenceTimes = mapOf(day to ScheduleTime(600, 660)))
+        val later = ended.copy(id = "later", startMinute = 660, endMinute = 720)
+        assertEquals(edited to day, nextPlannedSchedule(listOf(ended, edited, later), now, zone))
     }
 }

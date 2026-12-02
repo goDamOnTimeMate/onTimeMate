@@ -64,6 +64,53 @@ class DepartureAlarmsTest {
         assertTrue(os.shown.isEmpty())
     }
 
+    @Test fun editingOneOccurrenceReplacesItsAlarmAndKeepsNeighboringOccurrences() = runBlocking {
+        val row = schedule(repeat = 127)
+        val plan = requireNotNull(row.departure)
+        val selected = today.plusDays(1)
+        val newTime = ScheduleTime(690, 750)
+        service.save(row, true)
+        val first = os.pending.getValue(row.id)
+        clock.time = first.trigger
+        service.deliver(row.id, first.token)
+        val oldSelected = os.pending.getValue(row.id)
+        assertEquals(selected, oldSelected.day)
+
+        service.editOccurrenceTime(row.id, selected) {
+            rows.save(row.copy(occurrenceTimes = mapOf(selected to newTime)), false)
+        }
+        val updated = os.pending.getValue(row.id)
+        assertNotEquals(oldSelected.token, updated.token)
+        assertEquals(selected, updated.day)
+        assertEquals(departureAt(selected, newTime.startMinute, clock.zone, plan), updated.trigger)
+        assertEquals(first.copy(phase = AlarmPhase.DELIVERED), records.all.single { it.day == today })
+        assertTrue(row.id in os.visible)
+
+        clock.time = oldSelected.trigger
+        service.deliver(row.id, oldSelected.token)
+        assertEquals(listOf(first), os.shown)
+        clock.time = updated.trigger
+        service.deliver(row.id, updated.token)
+        assertEquals(listOf(first, updated), os.shown)
+        val next = os.pending.getValue(row.id)
+        assertEquals(selected.plusDays(1), next.day)
+        assertEquals(departureAt(next.day, row.startMinute, clock.zone, plan), next.trigger)
+    }
+
+    @Test fun editingAFutureOccurrenceDoesNotRebookAnEarlierExpiredAlarm() = runBlocking {
+        val row = schedule(repeat = 127)
+        val tomorrow = today.plusDays(1)
+        service.save(row, true)
+        val previous = os.pending.getValue(row.id)
+        clock.time = previous.trigger.plusSeconds(120)
+
+        service.editOccurrenceTime(row.id, tomorrow) {
+            rows.save(row.copy(occurrenceTimes = mapOf(tomorrow to ScheduleTime(660, 720))), false)
+        }
+        assertEquals(previous.copy(phase = AlarmPhase.MISSED), records.all.single { it.day == today })
+        assertEquals(tomorrow, os.pending.getValue(row.id).day)
+    }
+
     @Test fun deletionAndDisabledScheduleCannotDeliver() = runBlocking {
         val row = schedule()
         service.save(row, true)
