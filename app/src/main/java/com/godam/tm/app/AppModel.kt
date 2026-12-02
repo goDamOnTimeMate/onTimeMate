@@ -43,6 +43,7 @@ internal class AppModel(
     val hasSuggestionServer get() = suggestionSender != null
     var calendarLoad by mutableStateOf(CalendarLoad.LOADING); private set
     var loaded by mutableStateOf(false); private set
+    var startupReady by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     var mascotSaving by mutableStateOf(false); private set
     var mascotSaveError by mutableStateOf(false); private set
@@ -114,18 +115,22 @@ internal class AppModel(
     fun load() = launch("일정을 불러오지 못했어요. 다시 시도해 주세요.") {
         calendarLoad = CalendarLoad.LOADING
         try {
-            services.schedules.load()
-            calendarLoad = CalendarLoad.READY
-        } catch (cancel: CancellationException) {
-            throw cancel
-        } catch (failure: Exception) {
-            calendarLoad = CalendarLoad.FAILED
-            throw failure
+            try {
+                services.schedules.load()
+                calendarLoad = CalendarLoad.READY
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                calendarLoad = CalendarLoad.FAILED
+                throw failure
+            }
+            loadPreparations()
+            tasks = services.tasks.load()
+            services.alerts.restore()
+            loaded = true
+        } finally {
+            startupReady = true
         }
-        loadPreparations()
-        tasks = services.tasks.load()
-        services.alerts.restore()
-        loaded = true
     }
 
     fun scheduleSaveError(id: String): String? = saveError.takeIf { failedScheduleId == id }

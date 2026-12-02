@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 72 72">
+  <title>onTimeMate launcher icon</title>
+  <rect width="72" height="72" rx="16" fill="#008638"/>
+  <g transform="translate(36 36) scale(.94) translate(-36 -36)">
+  <g id="pocket-watch" fill="none" stroke="#F5CD59">
+    <path stroke-width="1.8" d="M10.2,23a4.8,3 0,1 0,9.6 0a4.8,3 0,1 0,-9.6 0Z"/>
+    <path stroke-width="3.8" stroke-linecap="round" d="M15,25V30"/>
+    <path fill="#FFF9ED" stroke-width="2.8" d="M5.9,41a9.1,9.1 0,1 0,18.2 0a9.1,9.1 0,1 0,-18.2 0Z"/>
+    <path stroke="#008638" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
+          d="M11.1,38.3L15,41.2L19.5,37.7"/>
+  </g>
+  <path id="letters" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"
+        d="M29.8,33.1H41.5M35.65,33.1V48.9M48.7,48.9V33.1L56.5,44L64.3,33.1V48.9"/>
+  </g>
+</svg>

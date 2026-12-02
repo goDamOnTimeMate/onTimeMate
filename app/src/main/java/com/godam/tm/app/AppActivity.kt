@@ -1,6 +1,7 @@
 package com.godam.tm.app
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,10 +14,12 @@ import androidx.compose.ui.graphics.luminance
 import androidx.core.view.WindowCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.godam.tm.DetailLink
+import com.godam.tm.R
 import com.godam.tm.TmApplication
 import com.godam.tm.data.GeocoderPlaceSearch
 import com.godam.tm.scheduleDetailLink
@@ -34,23 +37,43 @@ open class AppActivity : ComponentActivity() {
         }
     }
     private var link by mutableStateOf<DetailLink?>(null)
+    private var systemSplashExited by mutableStateOf(Build.VERSION.SDK_INT < 31)
 
     @Composable
     protected open fun PermissionTools() = Unit
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.Theme_OnTimeMate)
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 31) {
+            splashScreen.setOnExitAnimationListener {
+                it.remove()
+                systemSplashExited = true
+            }
+        }
         enableEdgeToEdge()
         if (savedInstanceState == null) link = intent.scheduleDetailLink()
+        val showStartup = savedInstanceState == null && link == null
+        val appModel = model
         setContent {
             TmTheme {
-                val lightBars = MaterialTheme.colorScheme.background.luminance() > 0.5f
+                var motionFinished by remember { mutableStateOf(!showStartup) }
+                val showingSplash = showStartup && (!motionFinished || !appModel.startupReady)
+                val lightBars = !showingSplash && MaterialTheme.colorScheme.background.luminance() > 0.5f
                 SideEffect {
                     val controller = WindowCompat.getInsetsController(window, window.decorView)
                     controller.isAppearanceLightStatusBars = lightBars
                     controller.isAppearanceLightNavigationBars = lightBars
                 }
-                AppShell(model, link, consumeLink = { link = null }, permissionTools = { PermissionTools() })
+                if (showingSplash) {
+                    StartupSplash(
+                        playMotion = !motionFinished,
+                        systemSplashExited = systemSplashExited,
+                        onMotionFinished = { motionFinished = true },
+                    )
+                } else {
+                    AppShell(appModel, link, consumeLink = { link = null }, permissionTools = { PermissionTools() })
+                }
             }
         }
     }
