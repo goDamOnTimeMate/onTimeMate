@@ -25,9 +25,13 @@ internal data class ScheduleForm(
     val original: Schedule? = null,
     val lookedUpEstimate: TravelEstimate? = null,
     val lookedUpRoute: RouteInput? = null,
+    val repeatStart: LocalDate? = null,
+    val repeatEnd: LocalDate? = null,
 ) {
     /** 매주 반복이면서 요일을 하나도 안 골랐다면 일정 날짜의 요일로 본다. */
     val repeatMask: Int get() = if (!weekly) 0 else days.takeIf { it != 0 } ?: (1 shl (date.dayOfWeek.value - 1))
+    val repeatStartDate: LocalDate get() = repeatStart ?: date.withDayOfMonth(1)
+    fun periodError(): String? = repeatPeriodError(repeatStartDate, repeatEnd, repeatMask)
 
     fun error(): String? {
         val travel = travelMinutes.trim()
@@ -37,7 +41,7 @@ internal data class ScheduleForm(
             place.text.trim().length > 200 -> "장소는 200자 이내로 입력해 주세요."
             travel.isNotEmpty() && (travel.toIntOrNull() ?: 0) !in 1..600 -> "이동 시간은 1분에서 600분 사이로 입력해 주세요."
             (prepMinutes.trim().toIntOrNull() ?: -1) !in 0..240 -> "준비 시간은 0분에서 240분 사이로 입력해 주세요."
-            else -> null
+            else -> periodError()
         }
     }
 
@@ -55,6 +59,8 @@ internal data class ScheduleForm(
             departure = plan(),
             alertEnabled = alertEnabled,
             color = original?.color ?: ScheduleColor.AUTO,
+            repeatStart = repeatStart.takeIf { weekly },
+            repeatEnd = repeatEnd.takeIf { weekly },
         )
     }
 
@@ -104,6 +110,8 @@ internal data class ScheduleForm(
                 items = items,
                 alertEnabled = schedule.alertEnabled,
                 original = schedule,
+                repeatStart = schedule.repeatStart,
+                repeatEnd = schedule.repeatEnd,
             )
         }
     }

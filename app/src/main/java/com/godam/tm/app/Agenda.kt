@@ -23,15 +23,24 @@ internal fun List<Schedule>.on(day: LocalDate): List<Occurrence> =
     filter { it.occursOn(day) }.map { Occurrence(it, day) }
         .sortedWith(compareBy({ it.time.startMinute }, { it.schedule.title }, { it.schedule.id }))
 
-/** 지금 이후 가장 먼저 도착해야 하는 일정. 2주 안에 없으면 null. */
-internal fun List<Schedule>.upcoming(now: Instant, zone: ZoneId, days: Long = 14): Occurrence? {
+/** 지금 이후 가장 먼저 도착해야 하는 일정. */
+internal fun List<Schedule>.upcoming(now: Instant, zone: ZoneId): Occurrence? {
     val today = now.atZone(zone).toLocalDate()
-    for (offset in 0..days) {
-        val next = on(today.plusDays(offset)).firstOrNull { it.arrival(zone) > now }
-        if (next != null) return next
-    }
-    return null
+    return asSequence().mapNotNull { schedule ->
+        val day = nextOccurrence(schedule, today) ?: return@mapNotNull null
+        val occurrence = Occurrence(schedule, day)
+        if (occurrence.arrival(zone) > now) occurrence
+        else nextOccurrence(schedule, day.plusDays(1))?.let { Occurrence(schedule, it) }
+    }.minWithOrNull(compareBy({ it.arrival(zone) }, { it.schedule.title }, { it.schedule.id }))
 }
+
+/** 날짜순으로 다가올 회차를 펼치되, 각 시리즈에서 필요한 개수만 읽는다. */
+internal fun List<Schedule>.upcomingFrom(day: LocalDate, limit: Int): List<Occurrence> =
+    asSequence().flatMap { schedule ->
+        generateSequence(nextOccurrence(schedule, day)) { nextOccurrence(schedule, it.plusDays(1)) }
+            .take(limit).map { Occurrence(schedule, it) }
+    }.sortedWith(compareBy({ it.day }, { it.time.startMinute }, { it.schedule.title }, { it.schedule.id }))
+        .take(limit).toList()
 
 private val week = listOf("월", "화", "수", "목", "금", "토", "일")
 internal fun weekdayLabel(day: LocalDate) = week[day.dayOfWeek.value - 1]

@@ -26,6 +26,18 @@ class AgendaTest {
         assertEquals(LocalDate.of(2026, 11, 30), next?.day)
     }
 
+    @Test fun upcomingCanShowAScheduleMonthsAway() {
+        val appointment = Schedule("future", "발표", friday.plusMonths(3), 540, 600)
+        assertEquals(appointment.date, listOf(appointment).upcoming(at(friday, 18), zone)?.day)
+    }
+
+    @Test fun upcomingPreviewMixesWeeklyOccurrencesAndOtherSchedulesInDateOrder() {
+        val weekly = Schedule("weekly", "강의", friday, 540, 600, repeatMask = 16, repeatEnd = friday.plusWeeks(2))
+        val single = Schedule("single", "발표", friday.plusDays(2), 540, 600)
+        val preview = listOf(weekly, single).upcomingFrom(friday.plusDays(1), limit = 3)
+        assertEquals(listOf(single.date, friday.plusWeeks(1), friday.plusWeeks(2)), preview.map { it.day })
+    }
+
     @Test fun editedOccurrenceUsesItsOwnTimeInTheAgendaAndDepartureTimeline() {
         val selected = friday.plusWeeks(1)
         val plan = DeparturePlan(RouteInput(RoutePlace("집"), RoutePlace("학교"), TravelMode.WALK), 10, TravelEstimate(1200))

@@ -19,7 +19,7 @@ class PreparationStorageTest {
     @Test fun checksSurviveReopenStayPerDateAndCascadeWithTheirSchedule(): Unit = runBlocking {
         val name = "m4-preparation-storage.db"
         app.deleteDatabase(name)
-        val schedule = Schedule("series", "반복 강의", day, 540, 600, repeatMask = 127)
+        val schedule = Schedule("series", "반복 강의", day, 540, 600, repeatMask = 127, repeatStart = day)
         val item = PreparationItem("laptop", schedule.id, "노트북")
         try {
             ScheduleDatabase(app, name).use { db ->
@@ -69,7 +69,7 @@ class PreparationStorageTest {
                 it.version = 3
             }
             ScheduleDatabase(app, name).use { db ->
-                assertEquals(9, db.readableDatabase.version)
+                assertEquals(10, db.readableDatabase.version)
                 assertEquals(listOf(row), db.loadAll())
                 assertEquals(listOf(alarm), db.alarms())
                 assertEquals(PreparationData(), db.preparations())

@@ -59,6 +59,23 @@ internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, model: 
                     { Text(day) }, enabled = enabled)
             }
         }
+        Label("반복 기간")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            ScheduleDateButton(form.repeatStartDate, "시작일 ${form.repeatStartDate}", enabled) {
+                edit(form.copy(repeatStart = it))
+            }
+            ScheduleDateButton(form.repeatEnd ?: maxOf(form.date, form.repeatStartDate),
+                form.repeatEnd?.let { "종료일 ${it}" } ?: "종료일 설정", enabled) {
+                edit(form.copy(repeatEnd = it))
+            }
+            if (form.repeatEnd != null) TextButton({ edit(form.copy(repeatEnd = null)) }, enabled = enabled) {
+                Text("종료일 없음")
+            }
+        }
+        val periodError = form.periodError()
+        Text(periodError ?: if (form.repeatEnd == null) "종료일 없이 매주 반복해요." else "종료일 당일까지 반복해요.",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (periodError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     Label("어디로 가나요?")

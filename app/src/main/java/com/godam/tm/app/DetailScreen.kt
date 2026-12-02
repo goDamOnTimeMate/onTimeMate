@@ -9,6 +9,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Notifications
@@ -42,6 +43,7 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
     var editingOccurrenceTime by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var choosingColor by rememberSaveable { mutableStateOf(false) }
+    var addingColor by rememberSaveable { mutableStateOf(false) }
     fun editSchedule() = nav.open(Page.Edit(id, day))
     fun edit() {
         if (recurring) choosingEditScope = true else editSchedule()
@@ -72,6 +74,10 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
                 Spacer(Modifier.height(4.dp))
                 Text("${fullDayLabel(day)} · ${timeLabel(occurrence.time.startMinute)}까지 도착", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(repeatLabel(schedule.repeatMask), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (recurring) Text(
+                    "${schedule.firstEligibleDay} ~ ${schedule.repeatEnd?.toString() ?: "종료일 없음"}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 if (schedule.location.isNotBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                         Icon(Icons.Filled.Place, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
@@ -119,15 +125,16 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
         }
     }
 
-    if (choosingColor && schedule != null) {
+    if (choosingColor && !addingColor && schedule != null) {
         val colors = MaterialTheme.colorScheme
+        val customColors = rows.mapNotNull { it.color as? ScheduleColor.Custom }.distinct()
         AlertDialog(
             onDismissRequest = { choosingColor = false },
             title = { Text("일정 색상") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
                     if (schedule.repeatMask != 0) Text("이 반복 일정의 모든 날짜에 적용돼요.")
-                    ScheduleColor.entries.forEach { option ->
+                    (ScheduleColor.entries + customColors).forEach { option ->
                         val selected = option == schedule.color
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             .selectable(selected, role = Role.RadioButton) {
@@ -143,8 +150,21 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
                     }
                 }
             },
-            confirmButton = { TextButton({ choosingColor = false }) { Text("닫기") } },
+            confirmButton = {
+                TextButton({ addingColor = true }) {
+                    Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
+                    Text("색상 추가")
+                }
+            },
+            dismissButton = { TextButton({ choosingColor = false }) { Text("닫기") } },
         )
+    }
+    if (choosingColor && addingColor && schedule != null) {
+        CustomScheduleColorDialog(schedule.color as? ScheduleColor.Custom, dismiss = { addingColor = false }) { color ->
+            addingColor = false
+            choosingColor = false
+            if (color != schedule.color) model.setScheduleColor(id, color)
+        }
     }
 
     if (confirmDelete && schedule != null) {

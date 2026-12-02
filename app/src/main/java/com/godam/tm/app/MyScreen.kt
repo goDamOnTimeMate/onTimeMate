@@ -1,6 +1,5 @@
 package com.godam.tm.app
 
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -9,7 +8,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
@@ -19,7 +17,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -32,7 +29,6 @@ internal fun MyScreen(model: AppModel, nav: Navigator, changeMate: () -> Unit = 
     val prefs by model.prefs.collectAsState()
     val rows by model.rows.collectAsState()
     val alerts by model.alerts.collectAsState()
-    val context = LocalContext.current
     val today = model.today()
     var renaming by rememberSaveable { mutableStateOf(false) }
 
@@ -75,11 +71,6 @@ internal fun MyScreen(model: AppModel, nav: Navigator, changeMate: () -> Unit = 
             MenuRow(Icons.Filled.Lock, "실행 권한", if (alerts.access.allowed) "알림 허용됨" else "알림 꺼짐",
                 accent = !alerts.access.allowed) { nav.open(Page.Permissions) }
             MenuRow(Icons.Filled.Info, "도움말", accent = false) { nav.open(Page.Help) }
-            if (BuildConfig.DEBUG) {
-                MenuRow(Icons.Filled.Build, "개발용 모의 화면", "Debug", accent = false) {
-                    context.startActivity(Intent().setClassName(context, "com.godam.tm.DemoActivity"))
-                }
-            }
         }
         Text("onTimeMate ${BuildConfig.VERSION_NAME}", Modifier.fillMaxWidth().padding(top = 24.dp), textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
@@ -101,13 +92,19 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 
 @Composable
 internal fun MenuRow(icon: ImageVector?, title: String, detail: String? = null, trailing: (@Composable () -> Unit)? = null,
-                     accent: Boolean = true, onClick: () -> Unit) {
+                     accent: Boolean = true, supportingText: String? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(14.dp))
         }
-        Text(title, Modifier.weight(1f), fontWeight = FontWeight.Medium, maxLines = 1)
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Medium, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            supportingText?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         if (trailing != null) trailing() else {
             // 설정값은 테마 강조색으로 표시하고, 마이 메뉴의 설명은 회색으로 둔다.
             detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1,
