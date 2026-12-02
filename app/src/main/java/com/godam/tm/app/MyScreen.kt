@@ -10,7 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -74,7 +74,7 @@ internal fun MyScreen(model: AppModel, nav: Navigator, changeMate: () -> Unit = 
             MenuRow(Icons.Filled.Settings, "설정", "준비시간 · 알림 · 캘린더", accent = false) { nav.open(Page.Settings) }
             MenuRow(Icons.Filled.Lock, "실행 권한", if (alerts.access.allowed) "알림 허용됨" else "알림 꺼짐",
                 accent = !alerts.access.allowed) { nav.open(Page.Permissions) }
-            MenuRow(Icons.Filled.Email, "건의사항", accent = false) { nav.open(Page.Suggestion) }
+            MenuRow(Icons.Filled.Info, "도움말", accent = false) { nav.open(Page.Help) }
             if (BuildConfig.DEBUG) {
                 MenuRow(Icons.Filled.Build, "개발용 모의 화면", "Debug", accent = false) {
                     context.startActivity(Intent().setClassName(context, "com.godam.tm.DemoActivity"))
