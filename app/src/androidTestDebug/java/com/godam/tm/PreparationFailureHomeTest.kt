@@ -25,7 +25,7 @@ import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicBoolean
 
 class PreparationFailureHomeTest {
-    @get:Rule val ui = createAndroidComposeRule<DemoActivity>()
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
     @Test fun departureRemainsVisibleWhenPreparationsFailAndRetryRecovers() {
         val context = ApplicationProvider.getApplicationContext<TmApplication>()
