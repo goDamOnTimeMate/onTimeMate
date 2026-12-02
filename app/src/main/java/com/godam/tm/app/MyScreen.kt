@@ -37,7 +37,9 @@ internal fun MyScreen(model: AppModel, nav: Navigator, changeMate: () -> Unit = 
     val departed = alerts.entries.count { it.phase == AlarmPhase.DEPARTED }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        TabTitle("마이")
+        Box(Modifier.padding(horizontal = 16.dp)) { BrandHeader() }
+        TabTitle("마이페이지")
+        Spacer(Modifier.height(8.dp))
         Panel(Modifier.padding(horizontal = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {

@@ -2,6 +2,18 @@ package com.godam.tm
 
 import android.database.sqlite.SQLiteDatabase
 
+internal fun SQLiteDatabase.restoreLegacyTaskSchema() {
+    execSQL("""CREATE TABLE legacy_tasks (
+        id TEXT PRIMARY KEY NOT NULL, day INTEGER NOT NULL, name TEXT NOT NULL,
+        schedule_id TEXT REFERENCES schedules(id) ON DELETE SET NULL,
+        completed INTEGER NOT NULL DEFAULT 0 CHECK(completed IN (0, 1))
+    )""")
+    execSQL("INSERT INTO legacy_tasks SELECT id, day, name, schedule_id, completed FROM tasks")
+    execSQL("DROP TABLE tasks")
+    execSQL("ALTER TABLE legacy_tasks RENAME TO tasks")
+    execSQL("CREATE INDEX tasks_day ON tasks(day)")
+}
+
 /** These fixtures start from the current schema before simulating older versions. */
 internal fun SQLiteDatabase.restoreLegacyScheduleSchema() {
     execSQL("DROP TABLE schedule_occurrence_times")

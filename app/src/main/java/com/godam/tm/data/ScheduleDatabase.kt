@@ -13,7 +13,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
-class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAME) : SQLiteOpenHelper(context, name, null, 10) {
+class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAME) : SQLiteOpenHelper(context, name, null, 11) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -42,7 +42,7 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(oldVersion in 1..9 && newVersion == 10) { "Missing database migration: $oldVersion to $newVersion" }
+        check(oldVersion in 1..10 && newVersion == 11) { "Missing database migration: $oldVersion to $newVersion" }
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE schedules ADD COLUMN departure TEXT")
             createDepartureTables(db)
@@ -57,8 +57,11 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
         if (oldVersion in 5..6) db.execSQL("ALTER TABLE suggestion_draft ADD COLUMN request_id TEXT")
         if (oldVersion < 8) db.execSQL("ALTER TABLE schedules ADD COLUMN display_color TEXT NOT NULL DEFAULT 'AUTO'")
         if (oldVersion < 9) createOccurrenceTimes(db)
-        db.execSQL("ALTER TABLE schedules ADD COLUMN repeat_start INTEGER")
-        db.execSQL("ALTER TABLE schedules ADD COLUMN repeat_end INTEGER")
+        if (oldVersion < 10) {
+            db.execSQL("ALTER TABLE schedules ADD COLUMN repeat_start INTEGER")
+            db.execSQL("ALTER TABLE schedules ADD COLUMN repeat_end INTEGER")
+        }
+        if (oldVersion >= 5) db.execSQL("ALTER TABLE tasks ADD COLUMN due_minute INTEGER CHECK(due_minute BETWEEN 0 AND 1439)")
     }
 
     private fun createOccurrenceExclusions(db: SQLiteDatabase) {
@@ -104,22 +107,26 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
             id TEXT PRIMARY KEY NOT NULL, day INTEGER NOT NULL,
             name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 100),
             schedule_id TEXT REFERENCES schedules(id) ON DELETE SET NULL,
-            completed INTEGER NOT NULL DEFAULT 0 CHECK(completed IN (0, 1)))""")
+            completed INTEGER NOT NULL DEFAULT 0 CHECK(completed IN (0, 1)),
+            due_minute INTEGER CHECK(due_minute BETWEEN 0 AND 1439))""")
         db.execSQL("CREATE INDEX tasks_day ON tasks(day)")
         db.execSQL("""CREATE TABLE suggestion_draft (
             id INTEGER PRIMARY KEY CHECK(id = 1), content TEXT NOT NULL CHECK(length(content) <= 2000),
             request_id TEXT)""")
     }
 
-    fun tasks(): List<TaskItem> = readableDatabase.query("tasks", null, null, null, null, null, "day, rowid").use { c ->
+    fun tasks(): List<TaskItem> = readableDatabase.query("tasks",
+        arrayOf("id", "day", "name", "schedule_id", "completed", "due_minute"),
+        null, null, null, null, "day, due_minute IS NULL, due_minute, rowid").use { c ->
         buildList { while (c.moveToNext()) add(TaskItem(c.getString(0), LocalDate.ofEpochDay(c.getLong(1)),
-            c.getString(2), if (c.isNull(3)) null else c.getString(3), c.getInt(4) != 0)) }
+            c.getString(2), c.getString(3), c.getInt(4) != 0, if (c.isNull(5)) null else c.getInt(5))) }
     }
 
     fun saveTask(item: TaskItem, isNew: Boolean) {
         item.scheduleId?.let { check(find(it) != null) { "Linked schedule no longer exists" } }
         val values = ContentValues().apply {
             put("id", item.id); put("day", item.day.toEpochDay()); put("name", item.name.trim()); put("schedule_id", item.scheduleId)
+            put("due_minute", item.dueMinute)
         }
         if (isNew) {
             values.put("completed", if (item.completed) 1 else 0)

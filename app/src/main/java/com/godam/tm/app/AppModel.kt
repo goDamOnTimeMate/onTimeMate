@@ -178,15 +178,15 @@ internal class AppModel(
         services.alerts.refreshPreparations()
     }
 
-    fun addTask(name: String, day: LocalDate, scheduleId: String?, done: (TaskItem) -> Unit) = launch("할 일을 추가하지 못했어요.") {
-        val task = TaskItem(day = day, name = name.trim(), scheduleId = scheduleId)
+    fun addTask(name: String, day: LocalDate, scheduleId: String?, dueMinute: Int?, done: (TaskItem) -> Unit) = launch("할 일을 추가하지 못했어요.") {
+        val task = TaskItem(day = day, name = name.trim(), scheduleId = scheduleId, dueMinute = dueMinute)
         tasks = services.tasks.save(task, true)
         done(task)
     }
 
-    fun editTask(id: String, name: String, day: LocalDate, scheduleId: String?, done: () -> Unit) = launch("할 일을 수정하지 못했어요.") {
+    fun editTask(id: String, name: String, day: LocalDate, scheduleId: String?, dueMinute: Int?, done: () -> Unit) = launch("할 일을 수정하지 못했어요.") {
         val current = tasks.first { it.id == id }
-        tasks = services.tasks.save(current.copy(name = name.trim(), day = day, scheduleId = scheduleId), false)
+        tasks = services.tasks.save(current.copy(name = name.trim(), day = day, scheduleId = scheduleId, dueMinute = dueMinute), false)
         done()
     }
 

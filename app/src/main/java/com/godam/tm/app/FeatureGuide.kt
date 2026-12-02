@@ -48,7 +48,7 @@ internal enum class GuideReplay(val label: String) {
 
 internal enum class GuideStep(val title: String, val detail: String, val action: String? = null) {
     HOME_ADD("새 일정을 등록해볼까요?", "홈에서도 수업이나 약속을 바로 추가할 수 있어요.", "일정 추가 버튼을 눌러보세요."),
-    TODO_DATE("날짜별로 할 일을 확인해요", "날짜를 선택하면 그날의 할 일을 볼 수 있어요.", "날짜 선택을 눌러보세요."),
+    TODO_DATE("날짜별로 할 일을 확인해요", "날짜와 필요한 경우 시간을 선택해 할 일을 확인할 수 있어요.", "날짜 및 시간 선택을 눌러보세요."),
     TODO_ADD("해야 할 일을 적어보세요", "과제나 챙겨야 할 일을 간단하게 기록할 수 있어요.", "할 일 추가를 눌러보세요."),
     TODO_INPUT("무엇을 해야 하나요?", "할 일을 입력한 뒤 추가해주세요."),
     TODO_CHECK("끝낸 일은 체크해요", "완료한 항목을 체크하면 남은 일을 쉽게 확인할 수 있어요.", "체크박스를 눌러보세요."),

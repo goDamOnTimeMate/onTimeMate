@@ -69,7 +69,7 @@ class PreparationStorageTest {
                 it.version = 3
             }
             ScheduleDatabase(app, name).use { db ->
-                assertEquals(10, db.readableDatabase.version)
+                assertEquals(11, db.readableDatabase.version)
                 assertEquals(listOf(row), db.loadAll())
                 assertEquals(listOf(alarm), db.alarms())
                 assertEquals(PreparationData(), db.preparations())

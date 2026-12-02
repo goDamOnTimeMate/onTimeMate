@@ -33,10 +33,11 @@ class OccurrenceExclusionTest {
                 it.execSQL("DROP TABLE suggestion_draft")
                 it.execSQL("CREATE TABLE suggestion_draft (id INTEGER PRIMARY KEY CHECK(id = 1), content TEXT NOT NULL CHECK(length(content) <= 2000))")
                 it.restoreLegacyScheduleSchema()
+                it.restoreLegacyTaskSchema()
                 it.version = 5
             }
             ScheduleDatabase(context, name).use {
-                assertEquals(10, it.readableDatabase.version)
+                assertEquals(11, it.readableDatabase.version)
                 assertEquals(series, it.find(series.id))
                 it.excludeOccurrence(series.id, day)
                 it.excludeOccurrence(series.id, day.plusWeeks(1))
