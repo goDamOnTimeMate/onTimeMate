@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.Schedule
@@ -68,6 +69,7 @@ internal fun TodoScreen(
     val today = model.today()
     var showPreparations by rememberSaveable { mutableStateOf(false) }
     var filterByDate by rememberSaveable { mutableStateOf(false) }
+    var filterMinute by rememberSaveable { mutableStateOf<Int?>(null) }
     var showDone by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -76,7 +78,10 @@ internal fun TodoScreen(
     val formState = rememberSaveableStateHolder()
     val guideStep = LocalGuideStep.current
     val guidingInput = guideStep == GuideStep.TODO_INPUT
-    val tasks = model.tasks.filter { (!filterByDate || it.day == day) && matchesCompletionFilter(it.completed, filter) }
+    val tasks = model.tasks.filter {
+        (!filterByDate || it.day == day && (filterMinute == null || filterMinute == it.dueMinute)) &&
+            matchesCompletionFilter(it.completed, filter)
+    }
     val openTasks = if (showPreparations) emptyList() else tasks.filterNot { it.completed }
     val completionTarget = openTasks.firstOrNull { it.id == guideTaskId } ?: openTasks.minByOrNull { it.day }
     val listState = rememberLazyListState()
@@ -100,6 +105,7 @@ internal fun TodoScreen(
     val guidedTaskId = completionTarget?.id.takeIf { guideStep == GuideStep.TODO_CHECK }
 
     Column(modifier.fillMaxSize()) {
+        Box(Modifier.padding(horizontal = 16.dp)) { BrandHeader() }
         TabTitle("준비물 · 할 일")
         prefs.mascot?.let { kind ->
             MascotImage(kind, MascotPose.CHECK, Modifier.padding(start = 16.dp).size(56.dp))
@@ -115,15 +121,21 @@ internal fun TodoScreen(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(showPreparations, { showPreparations = true }, enabled = !guidingInput, label = { Text("준비물") })
                     FilterChip(!showPreparations, { showPreparations = false }, enabled = !guidingInput, label = { Text("할 일") })
-                    val label = if (showPreparations || filterByDate) dayLabel(day, today) else "날짜 선택"
-                    ScheduleDateButton(day, label, enabled = !guidingInput, buttonModifier = { open ->
-                        Modifier.guideAnchor(GuideStep.TODO_DATE, action = open)
-                    }) {
-                        selectDay(it)
-                        if (!showPreparations) filterByDate = true
-                        guideMove(GuideStep.TODO_DATE, GuideStep.TODO_ADD)
+                    if (showPreparations) {
+                        ScheduleDateButton(day, dayLabel(day, today), enabled = !guidingInput, select = selectDay)
+                    } else {
+                        TaskDateTimeButton(day, filterMinute, today, !guidingInput, filtering = true, showValue = filterByDate,
+                            buttonModifier = { open -> Modifier.guideAnchor(GuideStep.TODO_DATE, action = open) }) { date, minute ->
+                            selectDay(date)
+                            filterByDate = true
+                            filterMinute = minute
+                            guideMove(GuideStep.TODO_DATE, GuideStep.TODO_ADD)
+                        }
                     }
-                    if (!showPreparations && filterByDate) TextButton({ filterByDate = false }, enabled = !guidingInput) { Text("모든 날짜") }
+                    if (!showPreparations && filterByDate) TextButton({
+                        filterByDate = false
+                        filterMinute = null
+                    }, enabled = !guidingInput) { Text("모든 날짜") }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("전체", "미완료", "완료").forEachIndexed { index, label ->
@@ -146,9 +158,12 @@ internal fun TodoScreen(
                     } else {
                         formState.SaveableStateProvider("task-input") {
                             AddTask(if (filterByDate) day else today, rows, !model.busy, collapse = { formOpen = false },
-                                skipGuide = onGuideSkip.takeIf { guidingInput }) { name, date, scheduleId, added ->
-                                model.addTask(name, date, scheduleId) { task ->
-                                    if (filterByDate) selectDay(date)
+                                skipGuide = onGuideSkip.takeIf { guidingInput }) { name, date, scheduleId, minute, added ->
+                                model.addTask(name, date, scheduleId, minute) { task ->
+                                    if (filterByDate) {
+                                        selectDay(date)
+                                        if (filterMinute != null) filterMinute = minute
+                                    }
                                     added()
                                     if (guidingInput) {
                                         guideTaskId = task.id
@@ -182,9 +197,12 @@ internal fun TodoScreen(
     }
     val task = model.tasks.firstOrNull { it.id == editing }
     if (task != null) key(task.id) {
-        EditTask(task, today, rows, !model.busy, { editing = null }) { name, date, scheduleId ->
-            model.editTask(task.id, name, date, scheduleId) {
-                if (filterByDate) selectDay(date)
+        EditTask(task, today, rows, !model.busy, { editing = null }) { name, date, scheduleId, minute ->
+            model.editTask(task.id, name, date, scheduleId, minute) {
+                if (filterByDate) {
+                    selectDay(date)
+                    if (filterMinute != null) filterMinute = minute
+                }
                 editing = null
             }
         }
@@ -249,21 +267,23 @@ private fun LazyListScope.taskItems(tasks: List<TaskItem>, rows: List<Schedule>,
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddTask(today: LocalDate, schedules: List<Schedule>, enabled: Boolean, collapse: () -> Unit, skipGuide: (() -> Unit)?,
-                    add: (String, LocalDate, String?, () -> Unit) -> Unit) {
+                    add: (String, LocalDate, String?, Int?, () -> Unit) -> Unit) {
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     var name by rememberSaveable { mutableStateOf("") }
     var day by rememberSaveable(today.toEpochDay()) { mutableLongStateOf(today.toEpochDay()) }
     var linkedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var minute by rememberSaveable { mutableStateOf<Int?>(null) }
     val date = LocalDate.ofEpochDay(day)
     val error = name.takeIf { it.isNotEmpty() }?.let { checklistNameError(it, "할 일") }
     val canSubmit = enabled && name.isNotBlank() && error == null &&
         (linkedId == null || schedules.any { it.id == linkedId })
     fun submit() {
         if (!canSubmit) return
-        add(name, date, linkedId) {
+        add(name, date, linkedId, minute) {
             name = ""
             linkedId = null
+            minute = null
             focus.clearFocus()
             keyboard?.hide()
         }
@@ -285,11 +305,14 @@ private fun AddTask(today: LocalDate, schedules: List<Schedule>, enabled: Boolea
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { submit() }))
         Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
-            ScheduleDateButton(date, "기한 · ${dayLabel(date, today)}", enabled) { day = it.toEpochDay() }
+            TaskDateTimeButton(date, minute, today, enabled) { chosenDate, chosenMinute ->
+                day = chosenDate.toEpochDay()
+                minute = chosenMinute
+            }
             Button(::submit, enabled = canSubmit) { Text("추가") }
         }
         TaskScheduleButton(schedules, date, linkedId, enabled) { linkedId = it }
-        if (skipGuide == null && name.isBlank() && linkedId == null && date == today) {
+        if (skipGuide == null && name.isBlank() && linkedId == null && date == today && minute == null) {
             TextButton(collapse, Modifier.align(Alignment.End)) { Text("입력 접기") }
         }
     }
@@ -297,13 +320,14 @@ private fun AddTask(today: LocalDate, schedules: List<Schedule>, enabled: Boolea
 
 @Composable
 private fun EditTask(task: TaskItem, today: LocalDate, schedules: List<Schedule>, enabled: Boolean,
-                     close: () -> Unit, save: (String, LocalDate, String?) -> Unit) {
+                     close: () -> Unit, save: (String, LocalDate, String?, Int?) -> Unit) {
     var name by rememberSaveable { mutableStateOf(task.name) }
     var day by rememberSaveable { mutableLongStateOf(task.day.toEpochDay()) }
     var linkedId by rememberSaveable(task.scheduleId) { mutableStateOf(task.scheduleId) }
+    var minute by rememberSaveable { mutableStateOf(task.dueMinute) }
     val date = LocalDate.ofEpochDay(day)
     val error = checklistNameError(name, "할 일")
-    val changed = name.trim() != task.name || date != task.day || linkedId != task.scheduleId
+    val changed = name.trim() != task.name || date != task.day || linkedId != task.scheduleId || minute != task.dueMinute
     val canSave = enabled && error == null && changed && (linkedId == null || schedules.any { it.id == linkedId })
     AlertDialog(
         onDismissRequest = { if (enabled) close() },
@@ -312,17 +336,86 @@ private fun EditTask(task: TaskItem, today: LocalDate, schedules: List<Schedule>
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
                     label = { Text("할 일 이름") }, isError = error != null, supportingText = error?.let { { Text(it) } })
-                ScheduleDateButton(date, "기한 · ${dayLabel(date, today)}", enabled) { day = it.toEpochDay() }
+                TaskDateTimeButton(date, minute, today, enabled) { chosenDate, chosenMinute ->
+                    day = chosenDate.toEpochDay()
+                    minute = chosenMinute
+                }
                 TaskScheduleButton(schedules, date, linkedId, enabled) { linkedId = it }
             }
         },
         confirmButton = {
-            TextButton({ save(name, date, linkedId) }, enabled = canSave) {
+            TextButton({ save(name, date, linkedId, minute) }, enabled = canSave) {
                 Text("저장")
             }
         },
         dismissButton = { TextButton(close, enabled = enabled) { Text("취소") } },
     )
+}
+
+@Composable
+private fun TaskDateTimeButton(
+    date: LocalDate, minute: Int?, today: LocalDate, enabled: Boolean,
+    filtering: Boolean = false, showValue: Boolean = true,
+    buttonModifier: @Composable (() -> Unit) -> Modifier = { Modifier },
+    select: (LocalDate, Int?) -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val launchPicker = { open = true }
+    OutlinedButton(launchPicker, modifier = buttonModifier(launchPicker), enabled = enabled) {
+        Column {
+            Text("날짜 및 시간 선택")
+            if (showValue) Text(listOfNotNull(dayLabel(date, today), minute?.let(::timeLabel)).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    if (open) {
+        var chosenDay by rememberSaveable { mutableLongStateOf(date.toEpochDay()) }
+        var chosenMinute by rememberSaveable { mutableStateOf(minute) }
+        var editingTime by rememberSaveable { mutableStateOf(false) }
+        val chosenDate = LocalDate.ofEpochDay(chosenDay)
+        val initialTime = chosenMinute ?: 9 * 60
+        var hourInput by rememberSaveable { mutableStateOf("") }
+        var minuteInput by rememberSaveable { mutableStateOf("") }
+        val hour = hourInput.toIntOrNull()?.takeIf { it in 0..23 }
+        val timeMinute = minuteInput.toIntOrNull()?.takeIf { it in 0..59 }
+        AlertDialog(
+            onDismissRequest = { if (editingTime) editingTime = false else open = false },
+            title = { Text(if (editingTime) "시간 선택" else "날짜 및 시간 선택") },
+            text = {
+                if (editingTime) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(hourInput, { if (it.length <= 2 && it.all(Char::isDigit)) hourInput = it },
+                        Modifier.weight(1f), label = { Text("시 (0–23)") }, singleLine = true,
+                        isError = hourInput.isNotEmpty() && hour == null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    OutlinedTextField(minuteInput, { if (it.length <= 2 && it.all(Char::isDigit)) minuteInput = it },
+                        Modifier.weight(1f), label = { Text("분 (0–59)") }, singleLine = true,
+                        isError = minuteInput.isNotEmpty() && timeMinute == null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                }
+                else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ScheduleDateButton(chosenDate, "날짜 · ${fullDayLabel(chosenDate)}") { chosenDay = it.toEpochDay() }
+                    OutlinedButton({
+                        hourInput = (initialTime / 60).toString().padStart(2, '0')
+                        minuteInput = (initialTime % 60).toString().padStart(2, '0')
+                        editingTime = true
+                    }) { Text(chosenMinute?.let { "시간 · ${timeLabel(it)}" } ?: "시간 선택 (선택 사항)") }
+                    if (chosenMinute != null) TextButton({ chosenMinute = null }) {
+                        Text(if (filtering) "모든 시간" else "시간 없음")
+                    }
+                }
+            },
+            confirmButton = {
+                if (editingTime) TextButton({
+                    if (hour != null && timeMinute != null) {
+                        chosenMinute = hour * 60 + timeMinute
+                        editingTime = false
+                    }
+                }, enabled = hour != null && timeMinute != null) { Text("시간 적용") }
+                else TextButton({ select(chosenDate, chosenMinute); open = false }) { Text("적용") }
+            },
+            dismissButton = { TextButton({ if (editingTime) editingTime = false else open = false }) { Text("취소") } },
+        )
+    }
 }
 
 @Composable

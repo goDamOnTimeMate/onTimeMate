@@ -86,9 +86,10 @@ class SuggestionSubmissionTest {
                     repeat_mask INTEGER NOT NULL DEFAULT 0, departure TEXT, alert_enabled INTEGER NOT NULL DEFAULT 1
                 )""")
                 old.version = 6
+                old.execSQL("CREATE TABLE tasks (id TEXT PRIMARY KEY, day INTEGER, name TEXT, schedule_id TEXT, completed INTEGER)")
             }
             val queued = ScheduleDatabase(app, name).use { database ->
-                assertEquals(10, database.readableDatabase.version)
+                assertEquals(11, database.readableDatabase.version)
                 assertEquals(SavedSuggestion(content), database.suggestionState())
                 database.queueSuggestion(content)
             }

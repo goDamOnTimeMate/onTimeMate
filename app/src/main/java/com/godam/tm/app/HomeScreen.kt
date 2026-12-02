@@ -269,7 +269,7 @@ internal fun TaskLine(task: TaskItem, today: java.time.LocalDate, schedule: Sche
                 Text(task.name, color = if (task.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val overdue = !task.completed && task.day.isBefore(today)
-                val meta = listOfNotNull(dayLabel(task.day, today), schedule?.title).joinToString(" · ")
+                val meta = listOfNotNull(dayLabel(task.day, today), task.dueMinute?.let(::timeLabel), schedule?.title).joinToString(" · ")
                 Text(if (overdue) "$meta · 기한 지남" else meta, style = MaterialTheme.typography.bodySmall,
                     color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }

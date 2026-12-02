@@ -46,6 +46,30 @@ class TaskStorageTest {
         } finally { app.deleteDatabase(name) }
     }
 
+    @Test fun upgradeV10KeepsDateOnlyTasksAndStoresAnOptionalTime() {
+        val name = "task-time-migration.db"
+        app.deleteDatabase(name)
+        val task = TaskItem("v10-task", day, "기존 할 일")
+        try {
+            ScheduleDatabase(app, name).use { it.saveTask(task, true) }
+            SQLiteDatabase.openDatabase(app.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use {
+                it.restoreLegacyTaskSchema()
+                it.version = 10
+            }
+            ScheduleDatabase(app, name).use {
+                assertEquals(task, it.tasks().single())
+                it.saveTask(task.copy(dueMinute = 930), false)
+                it.completeTask(task.id, true)
+            }
+            ScheduleDatabase(app, name).use {
+                assertEquals(task.copy(dueMinute = 930, completed = true), it.tasks().single())
+                it.saveTask(task, false)
+                assertNull(it.tasks().single().dueMinute)
+                assertTrue(it.tasks().single().completed)
+            }
+        } finally { app.deleteDatabase(name) }
+    }
+
     @Test fun draftReopensAndFailedValidationCannotReplacePreviousText(): Unit = runBlocking {
         val name = "m5-draft-storage.db"
         app.deleteDatabase(name)
@@ -86,7 +110,7 @@ class TaskStorageTest {
                 it.version = 4
             }
             ScheduleDatabase(app, name).use { db ->
-                assertEquals(10, db.readableDatabase.version)
+                assertEquals(11, db.readableDatabase.version)
                 assertEquals(listOf(row), db.loadAll()); assertEquals(listOf(alarm), db.alarms())
                 assertEquals(listOf(preparation), db.preparations().items); assertTrue(db.preparations().isChecked(preparation.id, day))
                 assertEquals("favorite", db.favorites().single().id)

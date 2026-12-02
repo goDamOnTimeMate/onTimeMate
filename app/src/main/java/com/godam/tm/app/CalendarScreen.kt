@@ -89,9 +89,7 @@ internal fun CalendarScreen(model: AppModel, nav: Navigator, day: LocalDate,
             OfflineNotice("저장된 일정만 표시 중")
             BrandHeader()
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(4.dp).height(20.dp).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small))
-            Text("캘린더", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        TabTitle("캘린더") {
             if (day != today || activeGuide == GuideStep.RETURN_TODAY) TodayButton(returnToday)
             IconButton(openSettings, Modifier.guideAnchor(GuideStep.SETTINGS, action = openSettings)) {
                 Icon(Icons.Filled.Settings, contentDescription = "캘린더 설정")

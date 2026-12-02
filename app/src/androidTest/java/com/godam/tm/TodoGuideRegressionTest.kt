@@ -1,13 +1,10 @@
 package com.godam.tm
 
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click as clickView
-import androidx.test.espresso.matcher.RootMatchers.isDialog
-import androidx.test.espresso.matcher.ViewMatchers.withText
 import com.godam.tm.app.HOME_ADD_GUIDE_ID
 import com.godam.tm.app.TODO_CHECK_GUIDE_ID
 import com.godam.tm.app.TODO_GUIDE_ID
@@ -43,16 +40,16 @@ class TodoGuideRegressionTest {
             }
             ActivityScenario.launch(MainActivity::class.java).use {
                 ui.onNode(hasText("할 일") and hasClickAction()).performClick()
-                awaitText("날짜 선택을 눌러보세요.")
-                ui.onNodeWithText("날짜 선택", useUnmergedTree = true).performTouchInput { click() }
-                onView(withText(android.R.string.ok)).inRoot(isDialog()).perform(clickView())
+                awaitText("날짜 및 시간 선택을 눌러보세요.")
+                ui.onAllNodesWithText("날짜 및 시간 선택", useUnmergedTree = true).onFirst().performTouchInput { click() }
+                ui.onNodeWithText("적용").performClick()
                 awaitText("할 일 추가를 눌러보세요.")
                 ui.onNodeWithText("할 일 추가", useUnmergedTree = true).performTouchInput { click() }
                 awaitText("무엇을 해야 하나요?")
 
                 val field = ui.onNode(hasSetTextAction() and hasText("할 일 이름"))
                 field.performTouchInput { click() }.assertIsFocused().performTextInput(name)
-                ui.onNodeWithText("추가").performTouchInput { click() }
+                ui.onNodeWithText("추가").performSemanticsAction(SemanticsActions.OnClick)
 
                 awaitText("체크박스를 눌러보세요.")
                 ui.onNode(isToggleable() and hasParent(hasAnyDescendant(hasText(name))), useUnmergedTree = true)
@@ -65,6 +62,38 @@ class TodoGuideRegressionTest {
                 store.load().filter { it.id == existing.id || it.name == name }.forEach { store.delete(it.id) }
                 app.preferences.save(prefs)
             }
+        }
+    }
+
+    @Test fun editingATaskCanSaveItsDueTime() {
+        val app = ApplicationProvider.getApplicationContext<TmApplication>()
+        val prefs = app.preferences.now()
+        val store = app.localSchedules.tasks
+        val task = TaskItem(day = LocalDate.now(app.clock), name = "시간 검증 ${UUID.randomUUID().toString().take(8)}")
+        try {
+            runBlocking {
+                store.save(task, true)
+                app.preferences.save(prefs.copy(permissionsShown = true, mascot = prefs.mascot ?: MascotKind.CIRCLE,
+                    seenFeatureGuides = prefs.seenFeatureGuides + setOf(HOME_ADD_GUIDE_ID, TODO_GUIDE_ID, TODO_CHECK_GUIDE_ID)))
+            }
+            ActivityScenario.launch(MainActivity::class.java).use {
+                ui.onNode(hasText("할 일") and hasClickAction()).performClick()
+                val edit = hasContentDescription("${task.name} 수정")
+                ui.onNode(hasScrollAction()).performScrollToNode(edit)
+                ui.onNode(edit).performClick()
+                ui.onNode(hasText("날짜 및 시간 선택") and hasAnyAncestor(androidx.compose.ui.test.isDialog())).performClick()
+                ui.onNodeWithText("시간 선택 (선택 사항)").performClick()
+                ui.onNode(hasSetTextAction() and hasText("시 (0–23)")).performTextReplacement("15")
+                ui.onNode(hasSetTextAction() and hasText("분 (0–59)")).performTextReplacement("30")
+                ui.onNodeWithText("시간 적용").performSemanticsAction(SemanticsActions.OnClick)
+                ui.onNodeWithText("시간 · 15:30").assertExists()
+                ui.onNodeWithText("적용").performSemanticsAction(SemanticsActions.OnClick)
+                ui.onNodeWithText("오늘 · 15:30").assertExists()
+                ui.onNodeWithText("저장").assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+                ui.waitUntil(8_000) { runBlocking { store.load().any { it.id == task.id && it.dueMinute == 930 } } }
+            }
+        } finally {
+            runBlocking { store.delete(task.id); app.preferences.save(prefs) }
         }
     }
 
