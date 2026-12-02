@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.LocalDate
+import java.util.UUID
 
 internal enum class CalendarLoad { LOADING, READY, FAILED }
 
@@ -107,6 +108,43 @@ internal class AppModel(
                     else TravelLookup.Unavailable(null, cached))
             }
             finally { lookingUp = false }
+        }
+    }
+
+    /** 불러오기 전이거나 실패했다면 null이다. */
+    var presets by mutableStateOf<List<DepartureFavorite>?>(null); private set
+    var presetBusy by mutableStateOf(false); private set
+    var presetError by mutableStateOf<String?>(null); private set
+
+    fun loadPresets() = changePresets("자주 쓰는 항목을 불러오지 못했어요.") {
+        presets = services.favorites.load()
+    }
+
+    /** 같은 항목이 두 번 쌓이지 않도록 저장된 목록을 다시 읽고 비교한다. */
+    fun savePreset(preset: DepartureFavorite, done: () -> Unit) = changePresets("자주 쓰는 항목을 저장하지 못했어요.") {
+        if (FavoriteTemplates.contains(services.favorites.load(), preset)) {
+            presetError = "이미 저장된 항목이에요."
+        } else {
+            presets = services.favorites.save(preset.copy(id = UUID.randomUUID().toString()))
+            done()
+        }
+    }
+
+    fun deletePreset(id: String) = changePresets("자주 쓰는 항목을 삭제하지 못했어요.") {
+        presets = services.favorites.delete(id)
+    }
+
+    fun clearPresetError() { presetError = null }
+
+    private fun changePresets(failure: String, action: suspend () -> Unit) {
+        if (presetBusy) return
+        presetBusy = true
+        presetError = null
+        viewModelScope.launch {
+            try { action() }
+            catch (cancel: CancellationException) { throw cancel }
+            catch (_: Exception) { presetError = failure }
+            finally { presetBusy = false }
         }
     }
 

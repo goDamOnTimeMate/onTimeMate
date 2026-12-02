@@ -27,6 +27,8 @@ internal data class ScheduleForm(
     val lookedUpRoute: RouteInput? = null,
     val repeatStart: LocalDate? = null,
     val repeatEnd: LocalDate? = null,
+    /** 자주 쓰는 항목에서 가져온 일정 길이. 없으면 기존 일정의 길이나 한 시간을 쓴다. */
+    val presetDuration: Int? = null,
 ) {
     /** 매주 반복이면서 요일을 하나도 안 골랐다면 일정 날짜의 요일로 본다. */
     val repeatMask: Int get() = if (!weekly) 0 else days.takeIf { it != 0 } ?: (1 shl (date.dayOfWeek.value - 1))
@@ -47,7 +49,7 @@ internal data class ScheduleForm(
 
     fun toSchedule(id: String = original?.id ?: UUID.randomUUID().toString()): Schedule {
         val arrival = arrivalMinute.coerceIn(0, 1438)
-        val duration = original?.let { it.endMinute - it.startMinute } ?: 60
+        val duration = presetDuration ?: original?.let { it.endMinute - it.startMinute } ?: 60
         return Schedule(
             id = id,
             title = title.trim(),
@@ -61,6 +63,37 @@ internal data class ScheduleForm(
             color = original?.color ?: ScheduleColor.AUTO,
             repeatStart = repeatStart.takeIf { weekly },
             repeatEnd = repeatEnd.takeIf { weekly },
+        )
+    }
+
+    /** 이동 시간은 매번 달라지므로 담지 않는다. 도착 장소가 있어야 저장할 수 있다. */
+    fun toFavorite(withSchedule: Boolean): DepartureFavorite? {
+        if (place.text.isBlank() || error() != null) return null
+        // FavoriteTemplates는 출발 계획이 있는 일정만 받는다. 이동 시간은 결과에 남지 않으므로 임의 값을 넣는다.
+        val favorite = FavoriteTemplates.from(copy(travelMinutes = "1").toSchedule(), withSchedule) ?: return null
+        val origin = favorite.route.origin
+        return if (origin.text == CURRENT_LOCATION) favorite.copy(route = favorite.route.copy(origin = RoutePlace())) else favorite
+    }
+
+    /** 날짜·준비물·알림 여부는 그대로 두고, 이전 경로의 이동 시간은 비운다. */
+    fun applying(favorite: DepartureFavorite): ScheduleForm {
+        val route = favorite.route
+        val routed = copy(
+            place = route.destination,
+            origin = if (route.origin.text == CURRENT_LOCATION && route.origin.point == null) RoutePlace() else route.origin,
+            mode = route.mode,
+            prepMinutes = favorite.preparationMinutes.toString(),
+            travelMinutes = "",
+            lookedUpEstimate = null,
+            lookedUpRoute = null,
+        )
+        val template = favorite.schedule ?: return routed
+        return routed.copy(
+            title = template.title,
+            arrivalMinute = template.startMinute,
+            weekly = template.repeatMask != 0,
+            days = template.repeatMask,
+            presetDuration = template.endMinute - template.startMinute,
         )
     }
 

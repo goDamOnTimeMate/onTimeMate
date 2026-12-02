@@ -34,6 +34,7 @@ internal fun scheduleFormSaver(original: Schedule? = null) = Saver<ScheduleForm,
             putStringArrayList("items", ArrayList(form.items))
             putString("itemInput", form.itemInput)
             putBoolean("alert", form.alertEnabled)
+            form.presetDuration?.let { putInt("presetDuration", it) }
         }
     },
     restore = { state ->
@@ -54,6 +55,7 @@ internal fun scheduleFormSaver(original: Schedule? = null) = Saver<ScheduleForm,
             itemInput = state.getString("itemInput").orEmpty(),
             alertEnabled = state.getBoolean("alert"),
             original = original,
+            presetDuration = state.getInt("presetDuration").takeIf { it > 0 },
             lookedUpEstimate = state.getLong("lookupSeconds").takeIf { it > 0 }?.let { seconds ->
                 com.godam.tm.domain.TravelEstimate(seconds,
                     state.getLong("lookupAt").takeIf { it > 0 }?.let(java.time.Instant::ofEpochMilli),

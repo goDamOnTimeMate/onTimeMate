@@ -79,4 +79,48 @@ class ScheduleFormTest {
         // 그대로 다시 저장해도 같은 경로로 본다.
         assertEquals(saved.departure, form.toSchedule().departure)
     }
+
+    @Test fun presetNeedsAPlaceAndNeverKeepsTravelTime() {
+        val blank = ScheduleForm.blank(monday, prefs).copy(title = "강의")
+        assertNull(blank.toFavorite(false))
+        val form = blank.copy(place = RoutePlace("강의동"), prepMinutes = "15")
+        val preset = requireNotNull(form.toFavorite(false))
+        assertNull(preset.schedule)
+        assertEquals("", preset.route.origin.text)
+        assertEquals("현재 위치 → 강의동", preset.name)
+        assertEquals(preset, form.copy(travelMinutes = "40").toFavorite(false))
+        assertNull(form.copy(prepMinutes = "").toFavorite(false))
+    }
+
+    @Test fun routePresetKeepsTheScheduleAndClearsTheOldTravelTime() {
+        val preset = requireNotNull(ScheduleForm.blank(monday, prefs).copy(title = "강의", place = RoutePlace("강의동"),
+            origin = RoutePlace("집"), mode = TravelMode.CAR, prepMinutes = "15").toFavorite(false))
+        val saved = Schedule("s", "알바", monday, 600, 690, "카페",
+            departure = DeparturePlan(RouteInput(RoutePlace("학교"), RoutePlace("카페"), TravelMode.WALK), 5, TravelEstimate(600)))
+        val form = ScheduleForm.from(saved, listOf("앞치마"), prefs).applying(preset)
+        assertEquals("알바", form.title)
+        assertEquals("강의동", form.place.text)
+        assertEquals("집", form.origin.text)
+        assertEquals(TravelMode.CAR, form.mode)
+        assertEquals("15", form.prepMinutes)
+        assertEquals("", form.travelMinutes)
+        assertEquals(listOf("앞치마"), form.items)
+        val result = form.toSchedule()
+        assertNull(result.departure)
+        assertEquals(600 to 690, result.startMinute to result.endMinute)
+    }
+
+    @Test fun schedulePresetRestoresTimeLengthAndRepeatOnTheChosenDate() {
+        val source = ScheduleForm.from(Schedule("s", "전공", monday, 540, 630, "강의동", 5), emptyList(), prefs)
+        val preset = requireNotNull(source.toFavorite(true))
+        val day = monday.plusWeeks(2)
+        val result = ScheduleForm.blank(day, prefs).applying(preset).toSchedule()
+        assertEquals("전공", result.title)
+        assertEquals(day, result.date)
+        assertEquals(5, result.repeatMask)
+        assertEquals(540 to 630, result.startMinute to result.endMinute)
+        // 편집 중인 일정의 원래 길이보다 자주 쓰는 항목의 길이를 따른다.
+        val other = ScheduleForm.from(Schedule("o", "회의", monday, 600, 615), emptyList(), prefs)
+        assertEquals(630, other.applying(preset).toSchedule().endMinute)
+    }
 }

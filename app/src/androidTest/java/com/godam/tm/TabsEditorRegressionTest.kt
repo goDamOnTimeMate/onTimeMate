@@ -213,7 +213,7 @@ class TabsEditorRegressionTest {
         val store = app.localSchedules.schedules
         try {
             runBlocking {
-                app.preferences.save(prefs.copy(permissionsShown = true))
+                app.preferences.save(prefs.introDone())
                 store.save(editing, true)
                 store.save(alert, true)
             }

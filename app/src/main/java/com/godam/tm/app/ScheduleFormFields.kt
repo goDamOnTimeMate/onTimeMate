@@ -32,6 +32,8 @@ internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, model: 
                                 showItems: Boolean = false) {
     var searching by rememberSaveable { mutableStateOf<String?>(null) }
 
+    PresetActions(form, model, enabled, edit)
+
     OutlinedTextField(form.title, { edit(form.copy(title = it)) }, Modifier.fillMaxWidth().guideAnchor(GuideStep.NAME), enabled = enabled,
         label = { Text("일정 이름") }, placeholder = { Text("예) 모바일 프로그래밍") }, singleLine = true)
 
