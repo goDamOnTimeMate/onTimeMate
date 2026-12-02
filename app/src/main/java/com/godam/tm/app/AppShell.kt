@@ -166,6 +166,12 @@ internal fun AppShell(
         model.markFeatureGuideSeen(TODO_GUIDE_ID, skipped)
         model.markFeatureGuideSeen(TODO_CHECK_GUIDE_ID, skipped)
     }
+    fun completeTodoInput() {
+        if (todoGuide != GuideStep.TODO_INPUT) return
+        todoIntroFinished = true
+        todoGuide = GuideStep.TODO_CHECK
+        model.markFeatureGuideSeen(TODO_GUIDE_ID)
+    }
     fun finishCalendarGuide(skipped: Boolean = false) {
         calendarGuide = null
         calendarGuideDismissed = true
@@ -191,6 +197,7 @@ internal fun AppShell(
         calendarOnScreen != null -> calendarOnScreen
         else -> todoOnScreen
     }
+    val spotlightStep = appGuide?.takeUnless { it == GuideStep.TODO_INPUT }
     fun go(destination: String) {
         when (destination) {
             "back" -> nav.back()
@@ -237,7 +244,7 @@ internal fun AppShell(
     CompositionLocalProvider(LocalGuideAnchors provides guideAnchors, LocalGuideStep provides appGuide) {
         Box(Modifier.fillMaxSize()) {
             Scaffold(
-                modifier = if (appGuide != null) Modifier.semantics { hideFromAccessibility() } else Modifier,
+                modifier = if (spotlightStep != null) Modifier.semantics { hideFromAccessibility() } else Modifier,
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
                     if (page != Page.Permissions || prefs.permissionsShown)
@@ -268,8 +275,11 @@ internal fun AppShell(
                                 )
                                 Tab.TODO -> TodoScreen(model, LocalDate.ofEpochDay(calendarDay),
                                     selectDay = { calendarDay = it.toEpochDay() },
+                                    modifier = Modifier.consumeWindowInsets(inset),
                                     guideMove = { expected, next -> if (todoGuide == expected) todoGuide = next },
                                     onCompletionTarget = { todoCheckAvailable = it },
+                                    onGuideInputDone = ::completeTodoInput,
+                                    onGuideSkip = { finishTodoGuide(skipped = true) },
                                     onGuideCheck = { finishTodoGuide(skipped = false) },
                                 )
                                 Tab.MY -> MyScreen(model, nav, changeMate = { editingMate = true })
@@ -308,15 +318,14 @@ internal fun AppShell(
                     }
                 }
             }
-            if (appGuide != null) {
-                SpotlightGuide(appGuide, guideAnchors,
-                    progress = when (appGuide) {
+            if (spotlightStep != null) {
+                SpotlightGuide(spotlightStep, guideAnchors,
+                    progress = when (spotlightStep) {
                         GuideStep.HOME_ADD -> "홈 사용법"
                         GuideStep.TODO_DATE -> "할 일 사용법  1 / 4"
                         GuideStep.TODO_ADD -> "할 일 사용법  2 / 4"
-                        GuideStep.TODO_INPUT -> "할 일 사용법  3 / 4"
                         GuideStep.TODO_CHECK -> "할 일 사용법  4 / 4"
-                        else -> appGuide.calendarProgress
+                        else -> spotlightStep.calendarProgress
                     },
                     skip = {
                         when {
@@ -326,17 +335,12 @@ internal fun AppShell(
                         }
                     },
                     next = {
-                        if (appGuide == GuideStep.TODO_INPUT && todoGuide == appGuide) {
-                            todoIntroFinished = true
-                            model.markFeatureGuideSeen(TODO_GUIDE_ID)
-                            todoGuide = if (todoCheckAvailable) GuideStep.TODO_CHECK else null
-                        }
-                        if (calendarGuide == appGuide) calendarGuide = when (appGuide) {
+                        if (calendarGuide == spotlightStep) calendarGuide = when (spotlightStep) {
                             GuideStep.THEME -> GuideStep.WEEK_START
                             GuideStep.WEEK_START -> GuideStep.FONT
                             GuideStep.FONT -> GuideStep.SETTINGS_BACK
                             GuideStep.DAY_LIST -> GuideStep.ADD
-                            else -> appGuide
+                            else -> spotlightStep
                         }
                     },
                 )
