@@ -14,17 +14,39 @@ class ScheduleTest {
         assertTrue(schedule().occursOn(monday))
         assertFalse(schedule().occursOn(monday.plusWeeks(1)))
     }
-    @Test fun weeklySeriesNeverOccursBeforeStart() {
+    @Test fun weeklySeriesStartsInTheSelectedMonth() {
         val weekly = schedule(1 or (1 shl 2))
-        assertFalse(weekly.occursOn(monday.minusWeeks(1)))
+        assertFalse(weekly.occursOn(monday.minusWeeks(3)))
+        assertTrue(weekly.occursOn(monday.minusWeeks(1)))
         assertTrue(weekly.occursOn(monday))
         assertFalse(weekly.occursOn(monday.plusDays(1)))
         assertTrue(weekly.occursOn(monday.plusDays(2)))
         assertTrue(weekly.occursOn(monday.plusWeeks(4)))
     }
+
+    @Test fun decemberThursdaySeriesIncludesAllThursdaysOfItsFirstMonth() {
+        val endOfMonth = LocalDate.of(2026, 12, 31)
+        val weekly = schedule(1 shl 3).copy(date = endOfMonth, excludedDays = setOf(endOfMonth.minusWeeks(2)))
+        assertEquals(listOf(3, 10, 24, 31),
+            (1..31).filter { weekly.occursOn(endOfMonth.withDayOfMonth(it)) })
+        assertEquals(endOfMonth.withDayOfMonth(3), nextOccurrence(weekly, LocalDate.of(2026, 11, 26)))
+        assertFalse(weekly.occursOn(LocalDate.of(2026, 11, 26)))
+    }
     @Test fun weeklySeriesCrossesYearAndLeapDay() {
         val recurring = Schedule(title = "반복", date = LocalDate.of(2027, 12, 30), startMinute = 0, endMinute = 30, repeatMask = 127)
         assertTrue(recurring.occursOn(LocalDate.of(2028, 2, 29)))
+    }
+    @Test fun explicitPeriodLimitsOccurrencesAndIncludesItsEndDate() {
+        val start = LocalDate.of(2026, 12, 10)
+        val end = start.plusWeeks(2)
+        val weekly = schedule(1 shl 3).copy(date = end, repeatStart = start, repeatEnd = end,
+            excludedDays = setOf(start.plusWeeks(1)))
+        assertFalse(weekly.occursOn(start.minusWeeks(1)))
+        assertEquals(start, nextOccurrence(weekly, start.minusWeeks(1)))
+        assertEquals(end, nextOccurrence(weekly, start.plusDays(1)))
+        assertNull(nextOccurrence(weekly, end.plusDays(1)))
+        assertNotNull(ScheduleDraft.from(weekly).copy(repeatEnd = start.minusDays(1)).error())
+        assertNotNull(ScheduleDraft.from(weekly).copy(repeatStart = start.plusDays(1), repeatEnd = start.plusDays(2)).error())
     }
     @Test fun blankOrTooLongNamesAndInvalidTimesCannotBeSaved() {
         val draft = ScheduleDraft(title = "강의", date = monday)

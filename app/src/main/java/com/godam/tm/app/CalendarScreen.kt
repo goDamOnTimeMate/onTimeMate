@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -202,28 +203,44 @@ private fun TodayButton(onClick: () -> Unit) {
 private fun MonthGrid(rows: List<Schedule>, month: YearMonth, selected: LocalDate, today: LocalDate, sundayFirst: Boolean,
                       registerWeekly: (LocalDate) -> Unit, select: (LocalDate) -> Unit) {
     val header = weekHeader(sundayFirst)
+    val cells = remember(month, sundayFirst) { monthCells(month, sundayFirst) }
+    val dailyRows = remember(rows, cells) { cells.filterNotNull().associateWith { rows.on(it) } }
+    val recurringWeekdays = remember(dailyRows) {
+        dailyRows.filterValues { dayRows -> dayRows.any { it.schedule.repeatMask != 0 } }.keys
+            .mapTo(mutableSetOf()) { it.dayOfWeek }
+    }
     Row {
         header.forEachIndexed { index, label ->
             val weekday = DayOfWeek.of(if (sundayFirst) (index + 6) % 7 + 1 else index + 1)
-            val start = selected.with(TemporalAdjusters.nextOrSame(weekday))
+            val next = selected.with(TemporalAdjusters.nextOrSame(weekday))
+            val start = if (YearMonth.from(next) == month) next
+                else month.atDay(1).with(TemporalAdjusters.nextOrSame(weekday))
             val description = "${weekday.getDisplayName(TextStyle.FULL, Locale.KOREAN)} 반복 일정 등록"
             val openWeekly = { registerWeekly(start) }
+            val recurring = weekday in recurringWeekdays
             Box(Modifier.weight(1f).heightIn(min = 48.dp)
                 .guideAnchor(GuideStep.WEEKDAY, description, openWeekly.takeIf { start.year <= 2100 })
                 .clickable(enabled = start.year <= 2100, role = Role.Button, onClick = openWeekly)
-                .semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
-                Text(label, style = MaterialTheme.typography.labelMedium, color = weekdayColor(label))
+                .semantics {
+                    contentDescription = description
+                    if (recurring) stateDescription = "이 달에 반복 일정 있음"
+                }, contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = weekdayColor(label))
+                    Box(Modifier.size(width = 12.dp, height = 2.dp)
+                        .background(if (recurring) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape))
+                }
             }
         }
     }
     Spacer(Modifier.height(4.dp))
     val minCellHeight = with(LocalDensity.current) { 34.sp.toDp() + 16.dp }
-    monthCells(month, sundayFirst).chunked(7).forEach { week ->
+    cells.chunked(7).forEach { week ->
         Row(Modifier.fillMaxWidth()) {
             week.forEach { date ->
                 Box(Modifier.weight(1f).heightIn(min = minCellHeight).aspectRatio(1.1f), contentAlignment = Alignment.Center) {
                     if (date != null) {
-                        val daily = rows.on(date).map { it.schedule.color }
+                        val daily = dailyRows.getValue(date).map { it.schedule.color }
                         DayCell(date, daily, date == selected, date == today) { select(date) }
                     }
                 }

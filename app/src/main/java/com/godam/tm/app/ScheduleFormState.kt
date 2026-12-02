@@ -18,6 +18,8 @@ internal fun scheduleFormSaver(original: Schedule? = null) = Saver<ScheduleForm,
             putInt("arrival", form.arrivalMinute)
             putBoolean("weekly", form.weekly)
             putInt("days", form.days)
+            putString("repeatStart", form.repeatStart?.toString())
+            putString("repeatEnd", form.repeatEnd?.toString())
             putString("place", form.place.toJson().toString())
             putString("origin", form.origin.toJson().toString())
             putString("mode", form.mode.name)
@@ -41,6 +43,8 @@ internal fun scheduleFormSaver(original: Schedule? = null) = Saver<ScheduleForm,
             arrivalMinute = state.getInt("arrival"),
             weekly = state.getBoolean("weekly"),
             days = state.getInt("days"),
+            repeatStart = state.getString("repeatStart")?.let(LocalDate::parse),
+            repeatEnd = state.getString("repeatEnd")?.let(LocalDate::parse),
             place = JSONObject(state.getString("place").orEmpty()).readPlace(),
             origin = JSONObject(state.getString("origin").orEmpty()).readPlace(),
             mode = TravelMode.valueOf(checkNotNull(state.getString("mode"))),

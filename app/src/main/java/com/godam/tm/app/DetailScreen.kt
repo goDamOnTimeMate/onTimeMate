@@ -72,6 +72,10 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
                 Spacer(Modifier.height(4.dp))
                 Text("${fullDayLabel(day)} · ${timeLabel(occurrence.time.startMinute)}까지 도착", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(repeatLabel(schedule.repeatMask), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (recurring) Text(
+                    "${schedule.firstEligibleDay} ~ ${schedule.repeatEnd?.toString() ?: "종료일 없음"}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 if (schedule.location.isNotBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                         Icon(Icons.Filled.Place, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)

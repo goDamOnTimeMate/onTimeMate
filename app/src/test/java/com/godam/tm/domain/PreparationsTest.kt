@@ -19,7 +19,7 @@ class PreparationsTest {
     }
 
     @Test fun homeHonorsLocalDayBoundaryAndRecurringStartDate() {
-        val futureSeries = row("not-started", 60, day.plusDays(1)).copy(repeatMask = 127)
+        val futureSeries = row("not-started", 60, day.plusMonths(1)).copy(repeatMask = 127)
         val current = row("today", 60).copy(repeatMask = 127)
         val now = day.atStartOfDay(zone).toInstant()
         assertEquals(current, nextTodaySchedule(listOf(futureSeries, current), now, zone))

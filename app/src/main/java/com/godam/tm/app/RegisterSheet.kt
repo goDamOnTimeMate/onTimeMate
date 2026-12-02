@@ -60,9 +60,9 @@ internal fun RegisterSheet(
     SideEffect { onDirty(dirty) }
     val saveError = model.scheduleSaveError(id)
     fun discard() { model.clearScheduleSaveError(id); close() }
-    // 첫 안내는 펼쳐서 보여 주고, 이후 등록에서는 캘린더가 보이도록 절반만 연다.
+    // 첫 안내와 요일별 반복 등록은 펼치고, 일반 등록은 캘린더가 보이도록 절반만 연다.
     val openExpanded = rememberSaveable(day, weekly) { guideStep != null }
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = openExpanded || LocalDensity.current.fontScale >= 1.5f, confirmValueChange = { target ->
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = openExpanded || weekly || LocalDensity.current.fontScale >= 1.5f, confirmValueChange = { target ->
         if (target != SheetValue.Hidden) true
         else if (model.busy) false
         else if (dirty) { confirmDiscard = true; false }

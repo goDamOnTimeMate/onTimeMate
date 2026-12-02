@@ -140,6 +140,8 @@ class TabsEditorRegressionTest {
                 ui.onNodeWithText("캘린더").performClick()
                 ui.onNodeWithContentDescription("월요일 반복 일정 등록").performClick()
                 seen("반복 일정 등록")
+                seen("반복 기간")
+                ui.onNodeWithText("종료일 설정").assertExists()
                 replaceTitle(title)
                 ui.onNodeWithText("등록하기").performSemanticsAction(SemanticsActions.OnClick)
                 ui.waitUntil(8000) { app.localSchedules.scheduleRows.value.any { it.title == title } }

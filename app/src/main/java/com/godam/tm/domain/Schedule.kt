@@ -31,13 +31,21 @@ data class Schedule(
     val excludedDays: Set<LocalDate> = emptySet(),
     val color: ScheduleColor = ScheduleColor.AUTO,
     val occurrenceTimes: Map<LocalDate, ScheduleTime> = emptyMap(),
+    val repeatStart: LocalDate? = null,
+    val repeatEnd: LocalDate? = null,
 ) {
-    init { require(validationError(title, date, startMinute, endMinute, location, repeatMask) == null) }
+    init {
+        require(validationError(title, date, startMinute, endMinute, location, repeatMask) == null)
+        require(repeatPeriodError(firstEligibleDay, repeatEnd, repeatMask) == null)
+    }
 
     private val defaultTime = ScheduleTime(startMinute, endMinute)
 
+    val firstEligibleDay: LocalDate get() = if (repeatMask == 0) date else repeatStart ?: date.withDayOfMonth(1)
+
     fun occursOn(day: LocalDate): Boolean = if (repeatMask == 0) day == date else
-        !day.isBefore(date) && day !in excludedDays && repeatMask and (1 shl (day.dayOfWeek.value - 1)) != 0
+        !day.isBefore(firstEligibleDay) && (repeatEnd == null || day <= repeatEnd) &&
+            day !in excludedDays && repeatMask and (1 shl (day.dayOfWeek.value - 1)) != 0
 
     fun timeOn(day: LocalDate): ScheduleTime =
         occurrenceTimes[day]?.takeIf { repeatMask != 0 && occursOn(day) } ?: defaultTime
@@ -53,15 +61,31 @@ data class ScheduleDraft(
     val departure: DeparturePlan? = null,
     val alertEnabled: Boolean = true,
     val color: ScheduleColor = ScheduleColor.AUTO,
+    val repeatStart: LocalDate? = null,
+    val repeatEnd: LocalDate? = null,
 ) {
     fun error(): String? = validationError(title, date, startMinute, endMinute, location, repeatMask)
+        ?: repeatPeriodError(repeatStart ?: date.withDayOfMonth(1), repeatEnd, repeatMask)
     fun toSchedule(id: String = UUID.randomUUID().toString()) =
-        Schedule(id, title.trim(), date, startMinute, endMinute, location.trim(), repeatMask, departure, alertEnabled, color = color)
+        Schedule(id, title.trim(), date, startMinute, endMinute, location.trim(), repeatMask, departure, alertEnabled, color = color,
+            repeatStart = repeatStart.takeIf { repeatMask != 0 }, repeatEnd = repeatEnd.takeIf { repeatMask != 0 })
 
     companion object {
         fun from(schedule: Schedule) = ScheduleDraft(schedule.title, schedule.date, schedule.startMinute, schedule.endMinute,
-            schedule.location, schedule.repeatMask, schedule.departure, schedule.alertEnabled, schedule.color)
+            schedule.location, schedule.repeatMask, schedule.departure, schedule.alertEnabled, schedule.color,
+            schedule.repeatStart, schedule.repeatEnd)
     }
+}
+
+internal fun repeatPeriodError(start: LocalDate, end: LocalDate?, mask: Int): String? = when {
+    mask == 0 -> null
+    start.year !in 1900..2100 || (end != null && end.year !in 1900..2100) ->
+        "반복 기간은 1900년부터 2100년까지 선택할 수 있어요."
+    end != null && end < start -> "종료일은 시작일과 같거나 늦어야 해요."
+    end != null && (0L..6L).map(start::plusDays).none {
+        it <= end && mask and (1 shl (it.dayOfWeek.value - 1)) != 0
+    } -> "반복 기간 안에 선택한 요일이 없어요."
+    else -> null
 }
 
 internal fun scheduleTimeError(start: Int, end: Int): String? = when {

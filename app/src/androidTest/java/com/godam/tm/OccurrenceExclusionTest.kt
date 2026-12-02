@@ -36,7 +36,7 @@ class OccurrenceExclusionTest {
                 it.version = 5
             }
             ScheduleDatabase(context, name).use {
-                assertEquals(9, it.readableDatabase.version)
+                assertEquals(10, it.readableDatabase.version)
                 assertEquals(series, it.find(series.id))
                 it.excludeOccurrence(series.id, day)
                 it.excludeOccurrence(series.id, day.plusWeeks(1))
@@ -53,6 +53,15 @@ class OccurrenceExclusionTest {
                 it.delete(series.id)
                 it.save(series, true)
                 assertTrue(it.find(series.id)!!.occursOn(day))
+                it.save(series.copy(repeatStart = day, repeatEnd = day.plusWeeks(1)), false)
+            }
+            ScheduleDatabase(context, name).use {
+                val limited = it.find(series.id)!!
+                assertEquals(day, limited.repeatStart)
+                assertEquals(day.plusWeeks(1), limited.repeatEnd)
+                assertFalse(limited.occursOn(day.minusWeeks(1)))
+                assertTrue(limited.occursOn(day.plusWeeks(1)))
+                assertNull(nextOccurrence(limited, day.plusWeeks(2)))
             }
         } finally {
             context.deleteDatabase(name)

@@ -67,6 +67,8 @@ private fun ScheduleDraft.toBundle() = Bundle().apply {
     putInt("end", endMinute)
     putString("location", location)
     putInt("repeat", repeatMask)
+    putString("repeatStart", repeatStart?.toString())
+    putString("repeatEnd", repeatEnd?.toString())
     putString("plan", departure?.toJson()?.toString())
     putBoolean("alerts", alertEnabled)
     putString("color", color.name)
@@ -79,6 +81,8 @@ private fun Bundle.scheduleDraft() = ScheduleDraft(
     endMinute = getInt("end"),
     location = getString("location").orEmpty(),
     repeatMask = getInt("repeat"),
+    repeatStart = getString("repeatStart")?.let(LocalDate::parse),
+    repeatEnd = getString("repeatEnd")?.let(LocalDate::parse),
     departure = getString("plan")?.let { JSONObject(it).readPlan() },
     alertEnabled = getBoolean("alerts"),
     color = ScheduleColor.fromStored(getString("color")),
