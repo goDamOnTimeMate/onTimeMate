@@ -166,9 +166,10 @@ internal class AppModel(
         services.alerts.refreshPreparations()
     }
 
-    fun addTask(name: String, day: LocalDate, scheduleId: String? = null, done: () -> Unit = {}) = launch("할 일을 추가하지 못했어요.") {
-        tasks = services.tasks.save(TaskItem(day = day, name = name.trim(), scheduleId = scheduleId), true)
-        done()
+    fun addTask(name: String, day: LocalDate, scheduleId: String?, done: (TaskItem) -> Unit) = launch("할 일을 추가하지 못했어요.") {
+        val task = TaskItem(day = day, name = name.trim(), scheduleId = scheduleId)
+        tasks = services.tasks.save(task, true)
+        done(task)
     }
 
     fun editTask(id: String, name: String, day: LocalDate, scheduleId: String?, done: () -> Unit) = launch("할 일을 수정하지 못했어요.") {

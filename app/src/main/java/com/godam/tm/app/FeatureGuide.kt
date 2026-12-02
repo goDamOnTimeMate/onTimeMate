@@ -195,7 +195,7 @@ internal fun SpotlightGuide(
                                 } else {
                                     TextButton({ activate(next) }, Modifier.align(Alignment.End).heightIn(min = 48.dp),
                                         colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFA6D8B9))) {
-                                        Text(if (step == GuideStep.SAVE || step == GuideStep.TODO_INPUT) "안내 끝내기" else "다음")
+                                        Text(if (step == GuideStep.SAVE) "안내 끝내기" else "다음")
                                     }
                                 }
                             }
