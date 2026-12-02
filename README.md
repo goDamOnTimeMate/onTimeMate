@@ -22,11 +22,15 @@ onTimeMate는 수업, 아르바이트, 약속의 **도착 시각·이동 시간�
 
 ### 앱 화면
 
-Galaxy A25에서 예시 일정으로 촬영한 화면입니다. [이전 팀 UI 검증 기록](docs/validation/team-ui/README.md)
+삼성 SM-G991N 실기기에서 예시 일정으로 촬영한 화면입니다. 출발 시각 계산에는 이동 시간을 직접 입력했습니다. [이전 팀 UI 검증 기록](docs/validation/team-ui/README.md)
 
-| 홈 | 캘린더 | 잠금화면 알람 |
+| 홈 | 캘린더 | 출발 정보 |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/readme/home.webp" width="220" alt="다음 일정과 준비물 말풍선이 보이는 홈"> | <img src="docs/screenshots/readme/calendar.webp" width="220" alt="오늘로 버튼과 보라색 일정이 보이는 캘린더"> | <img src="docs/screenshots/readme/locked-alarm.webp" width="220" alt="동그라미 메이트가 출발을 안내하는 잠금화면 알람"> |
+| <img src="docs/screenshots/readme/01_home.png" width="220" alt="오늘 일정과 권장 출발 시각이 보이는 홈"> | <img src="docs/screenshots/readme/02_calendar.png" width="220" alt="12월 달력과 선택한 날짜의 일정 목록"> | <img src="docs/screenshots/readme/03_departure_info.png" width="220" alt="준비 시작, 출발, 도착 시각이 표시된 일정 상세"> |
+
+| 준비물 | 스플래시 | 알림 수신 후 출발 확인 |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/readme/04_checklist.png" width="220" alt="완료 및 미완료 준비물이 표시된 체크리스트"> | <img src="docs/screenshots/readme/05_splash.png" width="220" alt="초록색 배경 위 회중시계와 OTM 로고가 보이는 시작 화면"> | <img src="docs/screenshots/readme/06_departure_notification.png" width="220" alt="실제 출발 알림으로 열린 출발 확인 화면"> |
 
 ## 실행 방법
 
@@ -67,11 +71,9 @@ Invoke-RestMethod "$relayUrl/health"
 - **홈**에서 하단 **＋**를 눌러 일정 등록을 엽니다.
 - **캘린더**에서 설정, **오늘로** 버튼, 연·월 이동, 요일별 반복 일정 등록과 날짜별 일정 확인을 따라 합니다.
 - **일정 등록**에서 이름, 날짜와 도착 시각, 반복 요일, 준비·이동 시간, 저장 버튼을 차례로 확인합니다.
-- **할 일**에서 날짜와 **할 일 추가**를 선택한 뒤, 안내 화면에서 **할 일 이름**을 눌러 키보드로 입력합니다. **추가**를 누르면 방금 등록한 항목을 완료 체크하는 안내로 이어집니다.
+- **할 일**에서 **날짜 및 시간 선택**과 **할 일 추가**를 선택한 뒤, 안내 화면에서 **할 일 이름**을 눌러 키보드로 입력합니다. **추가**를 누르면 방금 등록한 항목을 완료 체크하는 안내로 이어집니다.
 
 안내를 건너뛰었거나 다시 보고 싶으면 **마이 → 도움말 → 사용법 다시 보기**에서 기능을 선택할 수 있습니다.
-
-<img src="docs/screenshots/readme/todo.webp" width="220" alt="할 일 안내 3단계에서 키보드로 입력하고 추가할 수 있는 화면">
 
 ## 기술 구성과 저장 방식
 
