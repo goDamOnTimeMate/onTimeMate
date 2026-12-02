@@ -65,11 +65,11 @@ class PreparationStorageTest {
                 it.execSQL("DROP TABLE preparation_items")
                 it.execSQL("DROP TABLE tasks")
                 it.execSQL("DROP TABLE suggestion_draft")
-                it.removeScheduleColorForLegacyFixture()
+                it.restoreLegacyScheduleSchema()
                 it.version = 3
             }
             ScheduleDatabase(app, name).use { db ->
-                assertEquals(8, db.readableDatabase.version)
+                assertEquals(9, db.readableDatabase.version)
                 assertEquals(listOf(row), db.loadAll())
                 assertEquals(listOf(alarm), db.alarms())
                 assertEquals(PreparationData(), db.preparations())

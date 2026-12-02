@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.*
+import com.godam.tm.ui.OccurrenceTimeDialog
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -36,13 +37,20 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
     val (id, day) = page
     val rows by model.rows.collectAsState()
     val schedule = rows.find { it.id == id }?.takeIf { it.occursOn(day) }
+    val recurring = schedule != null && schedule.repeatMask != 0
+    var choosingEditScope by rememberSaveable { mutableStateOf(false) }
+    var editingOccurrenceTime by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var choosingColor by rememberSaveable { mutableStateOf(false) }
+    fun editSchedule() = nav.open(Page.Edit(id, day))
+    fun edit() {
+        if (recurring) choosingEditScope = true else editSchedule()
+    }
 
     Column(Modifier.fillMaxSize()) {
         PageBar(if (page.fromNotification) "출발 확인" else "일정 상세", nav.back) {
             if (schedule != null) {
-                IconButton({ nav.open(Page.Edit(id, day)) }) { Icon(Icons.Filled.Edit, contentDescription = "수정") }
+                IconButton(::edit) { Icon(Icons.Filled.Edit, contentDescription = "수정") }
                 IconButton({ confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = "삭제") }
             }
         }
@@ -55,13 +63,14 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
             }
             return
         }
+        val occurrence = Occurrence(schedule, day)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             OfflineNotice("저장된 일정 표시 중")
             Column {
                 Text(schedule.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
-                Text("${fullDayLabel(day)} · ${timeLabel(schedule.startMinute)}까지 도착", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${fullDayLabel(day)} · ${timeLabel(occurrence.time.startMinute)}까지 도착", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(repeatLabel(schedule.repeatMask), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (schedule.location.isNotBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
@@ -77,10 +86,36 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
                 Spacer(Modifier.width(8.dp))
                 Text("일정 색상 · ${schedule.color.label}")
             }
-            DepartureTimeline(Occurrence(schedule, day), model.clock.zone) { nav.open(Page.Edit(id, day)) }
+            DepartureTimeline(occurrence, model.clock.zone, ::editSchedule)
             AlarmStatus(model, schedule, day, nav)
-            Checklist(model, schedule, day) { nav.open(Page.Edit(id, day)) }
-            OutlinedButton({ nav.open(Page.Edit(id, day)) }, Modifier.fillMaxWidth()) { Text("제목·이동 수단·시간 수정") }
+            Checklist(model, schedule, day, ::editSchedule)
+            OutlinedButton(::edit, Modifier.fillMaxWidth()) { Text("제목·이동 수단·시간 수정") }
+        }
+    }
+
+    if (choosingEditScope && recurring) {
+        AlertDialog(
+            onDismissRequest = { choosingEditScope = false },
+            title = { Text("수정할 범위를 선택하세요") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton({
+                        choosingEditScope = false
+                        editingOccurrenceTime = true
+                    }, Modifier.fillMaxWidth()) { Text("이 회차 시간만 수정") }
+                    OutlinedButton({
+                        choosingEditScope = false
+                        editSchedule()
+                    }, Modifier.fillMaxWidth()) { Text("반복 일정 전체 수정") }
+                }
+            },
+            confirmButton = { TextButton({ choosingEditScope = false }) { Text("취소") } },
+        )
+    }
+
+    if (editingOccurrenceTime && schedule != null && recurring) {
+        OccurrenceTimeDialog(day, schedule.timeOn(day), model.busy, dismiss = { editingOccurrenceTime = false }) { time, onResult ->
+            model.saveOccurrenceTime(id, day, time, onResult)
         }
     }
 
@@ -113,7 +148,6 @@ internal fun DetailScreen(model: AppModel, nav: Navigator, page: Page.Detail) {
     }
 
     if (confirmDelete && schedule != null) {
-        val recurring = schedule.repeatMask != 0
         AlertDialog(onDismissRequest = { confirmDelete = false },
             title = { Text(if (recurring) "어떤 일정을 삭제할까요?" else "일정을 삭제할까요?") },
             text = {

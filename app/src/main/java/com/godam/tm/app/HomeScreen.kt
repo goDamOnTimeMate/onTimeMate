@@ -130,7 +130,7 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
             Text(schedule.title, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold, color = colors.onSurface)
         }
-        Text("${dayLabel(next.day, today)} ${timeLabel(schedule.startMinute)}", style = MaterialTheme.typography.bodyMedium)
+        Text("${dayLabel(next.day, today)} ${timeLabel(next.time.startMinute)}", style = MaterialTheme.typography.bodyMedium)
         if (schedule.location.isNotBlank()) Text(schedule.location, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(8.dp))
         if (lookup is DepartureLookupUi.Loading && lookup.scheduleId == schedule.id) {
@@ -221,7 +221,7 @@ private fun TodayRow(occurrence: Occurrence, past: Boolean, open: () -> Unit) {
         Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(7.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape))
             Spacer(Modifier.width(8.dp))
-            Text(timeLabel(schedule.startMinute), fontWeight = FontWeight.Bold,
+            Text(timeLabel(occurrence.time.startMinute), fontWeight = FontWeight.Bold,
                 color = if (past) faded else MaterialTheme.colorScheme.primary, modifier = Modifier.width(56.dp))
             Column(Modifier.weight(1f)) {
                 Text(schedule.title, color = faded, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)

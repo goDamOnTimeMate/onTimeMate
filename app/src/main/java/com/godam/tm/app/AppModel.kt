@@ -161,6 +161,13 @@ internal class AppModel(
         done()
     }
 
+    fun saveOccurrenceTime(id: String, day: LocalDate, time: ScheduleTime, onResult: (String?) -> Unit) =
+        launch("이 회차의 시간을 저장하지 못했어요. 다시 시도해 주세요.", onFailure = onResult) {
+            services.setOccurrenceTime(id, day, time)
+            message = "이 회차의 시간을 수정했어요."
+            onResult(null)
+        }
+
     fun togglePreparation(item: PreparationItem, day: LocalDate) = launch("준비물 상태를 바꾸지 못했어요.") {
         preparations = services.preparations.setChecked(item.id, day, !preparations.isChecked(item.id, day))
         services.alerts.refreshPreparations()

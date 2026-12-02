@@ -17,6 +17,7 @@ internal class LocalScheduleModel(
     private val departureAlerts: DepartureAlerts,
     private val state: SavedStateHandle,
     today: LocalDate,
+    private val persistOccurrenceTime: suspend (String, LocalDate, ScheduleTime) -> Unit,
 ) : ViewModel() {
     // 인텐트 extra도 SavedStateHandle에 들어온다. 예전 빌드는 "day"에 날짜 숫자를 저장했다.
     private val restoredDay = state.get<Long>("calendarEpochDay") ?: (state.get<Any>("day") as? Long)
@@ -33,14 +34,14 @@ internal class LocalScheduleModel(
 
     init { load() }
 
-    private fun run(message: String, action: suspend () -> Unit) {
+    private fun run(message: String, onFailure: (String) -> Unit = { error = it }, action: suspend () -> Unit) {
         if (busy) return
         busy = true
         error = null
         viewModelScope.launch {
             try { action() }
             catch (cancel: CancellationException) { throw cancel }
-            catch (_: Exception) { error = message }
+            catch (_: Exception) { onFailure(message) }
             finally { busy = false }
         }
     }
@@ -101,6 +102,12 @@ internal class LocalScheduleModel(
             open(null, schedule.calendarDayAfterSave(day))
         }
     }
+
+    fun saveOccurrenceTime(id: String, day: LocalDate, time: ScheduleTime, onResult: (String?) -> Unit) =
+        run("이 회차의 시간을 저장하지 못했어요. 다시 시도해 주세요.", onFailure = onResult) {
+            persistOccurrenceTime(id, day, time)
+            onResult(null)
+        }
 
     fun delete() {
         val id = selected ?: return

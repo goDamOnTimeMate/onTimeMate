@@ -26,6 +26,27 @@ class AgendaTest {
         assertEquals(LocalDate.of(2026, 11, 30), next?.day)
     }
 
+    @Test fun editedOccurrenceUsesItsOwnTimeInTheAgendaAndDepartureTimeline() {
+        val selected = friday.plusWeeks(1)
+        val plan = DeparturePlan(RouteInput(RoutePlace("집"), RoutePlace("학교"), TravelMode.WALK), 10, TravelEstimate(1200))
+        val weekly = Schedule("weekly", "강의", friday, 540, 600, repeatMask = 16, departure = plan,
+            occurrenceTimes = mapOf(selected to ScheduleTime(780, 840)))
+        val other = Schedule("other", "팀플", selected, 660, 720)
+        val rows = listOf(weekly, other)
+
+        val daily = rows.on(selected)
+        assertEquals(listOf(other.id, weekly.id), daily.map { it.schedule.id })
+        val edited = daily.last()
+        assertEquals(at(selected, 13), edited.arrival(zone))
+        assertEquals(at(selected, 12, 40), edited.leaveAt(zone))
+        assertEquals(at(selected, 12, 30), edited.prepareAt(zone))
+        assertEquals(other.id, rows.upcoming(at(selected, 10), zone)?.schedule?.id)
+        assertEquals(edited, rows.upcoming(at(selected, 12), zone))
+        assertEquals(weekly, nextTodaySchedule(rows, at(selected, 12), zone))
+        assertEquals(at(friday, 9), rows.on(friday).single().arrival(zone))
+        assertEquals(at(selected.plusWeeks(1), 9), rows.on(selected.plusWeeks(1)).single().arrival(zone))
+    }
+
     @Test fun dayLabelsUseRelativeWordsNearToday() {
         assertEquals("오늘", dayLabel(friday, friday))
         assertEquals("내일", dayLabel(friday.plusDays(1), friday))

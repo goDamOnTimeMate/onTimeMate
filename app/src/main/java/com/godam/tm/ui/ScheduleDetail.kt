@@ -18,8 +18,9 @@ internal fun ScheduleDetail(
         Text("해당 일정이 없습니다.")
         return
     }
+    val time = schedule.timeOn(occurrence)
     Text(schedule.title, style = MaterialTheme.typography.headlineSmall)
-    Text("${occurrence}   ${timeLabel(schedule.startMinute)} – ${timeLabel(schedule.endMinute)}")
+    Text("${occurrence}   ${timeLabel(time.startMinute)} – ${timeLabel(time.endMinute)}")
     Text(repeatLabel(schedule.repeatMask))
     if (schedule.location.isNotBlank()) Text(schedule.location)
     content(schedule, occurrence)

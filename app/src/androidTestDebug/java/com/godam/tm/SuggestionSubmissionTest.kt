@@ -88,7 +88,7 @@ class SuggestionSubmissionTest {
                 old.version = 6
             }
             val queued = ScheduleDatabase(app, name).use { database ->
-                assertEquals(8, database.readableDatabase.version)
+                assertEquals(9, database.readableDatabase.version)
                 assertEquals(SavedSuggestion(content), database.suggestionState())
                 database.queueSuggestion(content)
             }

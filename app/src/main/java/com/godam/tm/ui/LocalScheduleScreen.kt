@@ -47,7 +47,7 @@ internal fun LocalScheduleScreen(model: LocalScheduleModel, loadPresets: suspend
 @Composable
 private fun LocalOccurrenceDetail(model: LocalScheduleModel, row: Schedule?, day: LocalDate, actions: @Composable () -> Unit = {}) {
     ScheduleDetail(row, day) { schedule, occurrence ->
-        schedule.departure?.let { DepartureSummary(it, occurrence, schedule.startMinute) }
+        schedule.departure?.let { DepartureSummary(it, occurrence, schedule.timeOn(occurrence).startMinute) }
         val alerts by model.alerts.collectAsState()
         alerts.error?.let { Text(it) }
         if (schedule.departure != null && !alerts.access.allowed) Text("기기 알림을 사용할 수 없습니다.")
@@ -61,9 +61,11 @@ private fun ScheduleWorkspace(model: LocalScheduleModel, loadPresets: suspend ()
     val draft = editor.draft
     val rows by model.rows.collectAsState()
     val row = rows.find { it.id == model.selected }
+    val day = model.day
     val calendarScroll = rememberScrollState()
     var quick by rememberSaveable { mutableStateOf(false) }
     var confirmation by rememberSaveable { mutableStateOf("") }
+    var editingOccurrenceTime by rememberSaveable(model.selected, day.toEpochDay()) { mutableStateOf(false) }
     fun back() {
         if (model.busy) return
         if (draft == null) model.open(null)
@@ -89,7 +91,7 @@ private fun ScheduleWorkspace(model: LocalScheduleModel, loadPresets: suspend ()
                     if (model.busy) CircularProgressIndicator() else Button(model::load) { Text("다시 불러오기") }
                 } else if (draft != null && fullEditor) {
                     Text(if (model.selected == null) "일정 등록" else "일정 수정", style = MaterialTheme.typography.headlineSmall)
-                    if (row != null && row.repeatMask != 0) Text("변경 사항은 반복 일정 전체에 적용됩니다.")
+                    if (row != null && row.repeatMask != 0) Text("반복 일정의 기본 시간과 공통 정보를 수정합니다.")
                     ScheduleEditor(draft, model.busy, editor::update, model::save) {
                         SchedulePresetAction(!model.busy, loadPresets, editor::applyPreset)
                         ScheduleDepartureAction(draft, !model.busy, editor.preset) { plan ->
@@ -101,6 +103,11 @@ private fun ScheduleWorkspace(model: LocalScheduleModel, loadPresets: suspend ()
                     TextButton(::back, enabled = !model.busy) { Text("캘린더로") }
                     LocalOccurrenceDetail(model, row, model.day) {
                         Button(model::beginEdit, enabled = !model.busy) { Text("일정 수정") }
+                        if (row != null && row.repeatMask != 0) {
+                            OutlinedButton({ editingOccurrenceTime = true }, enabled = !model.busy) {
+                                Text("이 회차 시간만 수정")
+                            }
+                        }
                         TextButton({ confirmation = "delete" }, enabled = !model.busy) {
                             Text("일정 삭제", color = MaterialTheme.colorScheme.error)
                         }
@@ -118,6 +125,10 @@ private fun ScheduleWorkspace(model: LocalScheduleModel, loadPresets: suspend ()
             quick = false
             editor.close()
         })
+    } else if (editingOccurrenceTime && row != null && row.repeatMask != 0 && row.occursOn(day)) {
+        OccurrenceTimeDialog(day, row.timeOn(day), model.busy, dismiss = { editingOccurrenceTime = false }) { time, onResult ->
+            model.saveOccurrenceTime(row.id, day, time, onResult)
+        }
     } else if (confirmation.isNotEmpty()) {
         val delete = confirmation == "delete"
         AlertDialog(onDismissRequest = { confirmation = "" },

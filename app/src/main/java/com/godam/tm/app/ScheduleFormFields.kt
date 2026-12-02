@@ -1,6 +1,5 @@
 package com.godam.tm.app
 
-import android.app.TimePickerDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
@@ -13,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -25,13 +23,13 @@ import com.godam.tm.domain.RouteInput
 import com.godam.tm.domain.preparationNameError
 import com.godam.tm.domain.timeLabel
 import com.godam.tm.ui.ScheduleDateButton
+import com.godam.tm.ui.ScheduleTimeButton
 
 /** 등록 시트와 수정 화면에 공통으로 들어가는 입력 칸. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, model: AppModel, enabled: Boolean, edit: (ScheduleForm) -> Unit,
                                 showItems: Boolean = false) {
-    val context = LocalContext.current
     var searching by rememberSaveable { mutableStateOf<String?>(null) }
 
     OutlinedTextField(form.title, { edit(form.copy(title = it)) }, Modifier.fillMaxWidth().guideAnchor(GuideStep.NAME), enabled = enabled,
@@ -41,10 +39,9 @@ internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, model: 
         ScheduleDateButton(form.date, "${form.date.monthValue}월 ${form.date.dayOfMonth}일 (${weekdayLabel(form.date)})", enabled) {
             edit(form.copy(date = it))
         }
-        OutlinedButton(onClick = {
-            TimePickerDialog(context, { _, h, m -> edit(form.copy(arrivalMinute = h * 60 + m)) },
-                form.arrivalMinute / 60, form.arrivalMinute % 60, true).show()
-        }, enabled = enabled) { Text("${timeLabel(form.arrivalMinute)}까지 도착") }
+        ScheduleTimeButton(form.arrivalMinute, "${timeLabel(form.arrivalMinute)}까지 도착", enabled) {
+            edit(form.copy(arrivalMinute = it))
+        }
     }
 
     Label("반복")

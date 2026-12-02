@@ -13,7 +13,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
-class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAME) : SQLiteOpenHelper(context, name, null, 8) {
+class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAME) : SQLiteOpenHelper(context, name, null, 9) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -36,10 +36,11 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
         createPreparationTables(db)
         createTaskTables(db)
         createOccurrenceExclusions(db)
+        createOccurrenceTimes(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(oldVersion in 1..7 && newVersion == 8) { "Missing database migration: $oldVersion to $newVersion" }
+        check(oldVersion in 1..8 && newVersion == 9) { "Missing database migration: $oldVersion to $newVersion" }
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE schedules ADD COLUMN departure TEXT")
             createDepartureTables(db)
@@ -52,7 +53,8 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
         if (oldVersion < 5) createTaskTables(db)
         if (oldVersion < 6) createOccurrenceExclusions(db)
         if (oldVersion in 5..6) db.execSQL("ALTER TABLE suggestion_draft ADD COLUMN request_id TEXT")
-        db.execSQL("ALTER TABLE schedules ADD COLUMN display_color TEXT NOT NULL DEFAULT 'AUTO'")
+        if (oldVersion < 8) db.execSQL("ALTER TABLE schedules ADD COLUMN display_color TEXT NOT NULL DEFAULT 'AUTO'")
+        createOccurrenceTimes(db)
     }
 
     private fun createOccurrenceExclusions(db: SQLiteDatabase) {
@@ -69,6 +71,28 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
             put("schedule_id", id)
             put("day", day.toEpochDay())
         })
+    }
+
+    private fun createOccurrenceTimes(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE schedule_occurrence_times (
+            schedule_id TEXT NOT NULL REFERENCES schedules(id) ON DELETE CASCADE,
+            day INTEGER NOT NULL,
+            start_minute INTEGER NOT NULL CHECK(start_minute BETWEEN 0 AND 1439),
+            end_minute INTEGER NOT NULL CHECK(end_minute > start_minute AND end_minute <= 1439),
+            PRIMARY KEY (schedule_id, day))""")
+    }
+
+    internal fun setOccurrenceTime(id: String, day: LocalDate, time: ScheduleTime) {
+        val schedule = checkNotNull(find(id)) { "Schedule no longer exists" }
+        check(schedule.repeatMask != 0 && schedule.occursOn(day)) { "Not a recurring occurrence" }
+        val values = ContentValues().apply {
+            put("schedule_id", id)
+            put("day", day.toEpochDay())
+            put("start_minute", time.startMinute)
+            put("end_minute", time.endMinute)
+        }
+        check(writableDatabase.insertWithOnConflict("schedule_occurrence_times", null, values,
+            SQLiteDatabase.CONFLICT_REPLACE) != -1L)
     }
 
     private fun createTaskTables(db: SQLiteDatabase) {
@@ -212,8 +236,11 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
         writableDatabase.delete("departure_alarms", "schedule_id = ? AND day = ?", arrayOf(id, day.toEpochDay().toString()))
     }
 
-    private val scheduleQuery = """SELECT schedules.*, (SELECT group_concat(day)
-        FROM schedule_exclusions WHERE schedule_id = schedules.id) AS excluded_days FROM schedules"""
+    private val scheduleQuery = """SELECT schedules.*,
+        (SELECT group_concat(day) FROM schedule_exclusions WHERE schedule_id = schedules.id) AS excluded_days,
+        (SELECT group_concat(day || ':' || start_minute || ':' || end_minute)
+         FROM schedule_occurrence_times WHERE schedule_id = schedules.id) AS occurrence_times
+        FROM schedules"""
 
     fun loadAll(): List<Schedule> = readableDatabase.rawQuery(
         "$scheduleQuery ORDER BY date, start_minute, id", null,
@@ -240,6 +267,10 @@ class ScheduleDatabase(context: Context, name: String = BuildConfig.DATABASE_NAM
         color = ScheduleColor.fromStored(getString(getColumnIndexOrThrow("display_color"))),
         excludedDays = getString(getColumnIndexOrThrow("excluded_days"))
             ?.split(',')?.mapTo(mutableSetOf()) { LocalDate.ofEpochDay(it.toLong()) }.orEmpty(),
+        occurrenceTimes = getString(getColumnIndexOrThrow("occurrence_times"))?.split(',')?.associate { entry ->
+            val (day, start, end) = entry.split(':')
+            LocalDate.ofEpochDay(day.toLong()) to ScheduleTime(start.toInt(), end.toInt())
+        }.orEmpty(),
     )
 
     fun save(schedule: Schedule, isNew: Boolean) {

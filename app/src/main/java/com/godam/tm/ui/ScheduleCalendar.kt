@@ -56,10 +56,10 @@ internal fun ScheduleCalendar(rows: List<Schedule>, date: LocalDate, changeDay: 
     }
     HorizontalDivider()
     Text("${date.monthValue}월 ${date.dayOfMonth}일 일정", style = MaterialTheme.typography.titleMedium)
-    val daily = rows.filter { it.occursOn(date) }.sortedWith(compareBy({ it.startMinute }, { it.title }, { it.id }))
+    val daily = rows.filter { it.occursOn(date) }.sortedWith(compareBy({ it.timeOn(date).startMinute }, { it.title }, { it.id }))
     if (daily.isEmpty()) Text("선택한 날짜에 일정이 없습니다.")
     daily.forEach { row -> OutlinedButton({ open(row.id) }, Modifier.fillMaxWidth()) {
-        Text("${timeLabel(row.startMinute)}  ${row.title}")
+        Text("${timeLabel(row.timeOn(date).startMinute)}  ${row.title}")
     } }
 }
 

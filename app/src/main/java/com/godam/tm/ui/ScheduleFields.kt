@@ -1,11 +1,9 @@
 package com.godam.tm.ui
 
-import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.godam.tm.domain.*
 
@@ -26,19 +24,15 @@ internal fun ScheduleEditor(
 
 @Composable
 private fun ScheduleFields(draft: ScheduleDraft, enabled: Boolean, edit: (ScheduleDraft) -> Unit) {
-    val context = LocalContext.current
     OutlinedTextField(draft.title, { edit(draft.copy(title = it)) }, Modifier.fillMaxWidth(),
         label = { Text("일정 이름") }, singleLine = true, enabled = enabled)
     ScheduleDateButton(draft.date, "날짜  ${draft.date}", enabled) { edit(draft.copy(date = it)) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (start in listOf(true, false)) {
-            val minute = if (start) draft.startMinute else draft.endMinute
-            OutlinedButton(onClick = {
-                TimePickerDialog(context, { _, h, m ->
-                    val value = h * 60 + m
-                    edit(if (start) draft.copy(startMinute = value) else draft.copy(endMinute = value))
-                }, minute / 60, minute % 60, true).show()
-            }, enabled = enabled) { Text("${if (start) "시작" else "종료"}  ${timeLabel(minute)}") }
+        ScheduleTimeButton(draft.startMinute, "시작  ${timeLabel(draft.startMinute)}", enabled) {
+            edit(draft.copy(startMinute = it))
+        }
+        ScheduleTimeButton(draft.endMinute, "종료  ${timeLabel(draft.endMinute)}", enabled) {
+            edit(draft.copy(endMinute = it))
         }
     }
     Text("반복 요일", style = MaterialTheme.typography.labelLarge)

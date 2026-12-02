@@ -347,7 +347,7 @@ private fun TaskScheduleButton(schedules: List<Schedule>, day: LocalDate, linked
             for (occurrence in options) {
                 val schedule = occurrence.schedule
                 DropdownMenuItem(
-                    text = { Text("${timeLabel(schedule.startMinute)} · ${schedule.title}") },
+                    text = { Text("${timeLabel(occurrence.time.startMinute)} · ${schedule.title}") },
                     onClick = { select(schedule.id); open = false },
                 )
             }

@@ -42,4 +42,28 @@ class ScheduleTest {
         assertTrue(once.occursOn(monday))
         assertFalse(once.occursOn(monday.plusDays(1)))
     }
+
+    @Test fun occurrenceTimeOverridesOnlyTheSelectedDate() {
+        val series = schedule(1)
+        val selected = monday.plusWeeks(1)
+        val newTime = ScheduleTime(780, 850)
+        val edited = series.copy(occurrenceTimes = mapOf(selected to newTime))
+
+        assertEquals(series.timeOn(monday), edited.timeOn(monday))
+        assertEquals(newTime, edited.timeOn(selected))
+        assertEquals(series.timeOn(selected.plusWeeks(1)), edited.timeOn(selected.plusWeeks(1)))
+
+        val changedDefaults = edited.copy(startMinute = 600, endMinute = 660)
+        assertEquals(newTime, changedDefaults.timeOn(selected))
+        assertEquals(ScheduleTime(600, 660), changedDefaults.timeOn(monday))
+        assertEquals(series.timeOn(monday), edited.copy(date = selected, repeatMask = 0).timeOn(selected))
+        assertFalse(edited.copy(excludedDays = setOf(selected)).occursOn(selected))
+    }
+
+    @Test fun occurrenceTimeRejectsInvalidSameDayRanges() {
+        assertThrows(IllegalArgumentException::class.java) { ScheduleTime(-1, 60) }
+        assertThrows(IllegalArgumentException::class.java) { ScheduleTime(600, 600) }
+        assertThrows(IllegalArgumentException::class.java) { ScheduleTime(600, 599) }
+        assertThrows(IllegalArgumentException::class.java) { ScheduleTime(1438, 1440) }
+    }
 }

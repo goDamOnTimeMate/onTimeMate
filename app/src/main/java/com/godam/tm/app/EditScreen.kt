@@ -57,7 +57,7 @@ internal fun EditScreen(model: AppModel, id: String, onDirty: (Boolean) -> Unit,
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (schedule.repeatMask != 0) {
-                Text("매주 반복되는 일정이라 모든 날짜에 함께 적용돼요.", style = MaterialTheme.typography.bodySmall,
+                Text("반복 일정의 기본 시간과 공통 정보를 수정해요.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             saveError?.let {
