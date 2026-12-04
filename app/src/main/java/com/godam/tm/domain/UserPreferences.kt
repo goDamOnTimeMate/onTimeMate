@@ -6,8 +6,8 @@ data class DepartureDefaults(val preparationMinutes: Int = 0, val mode: TravelMo
 }
 
 enum class NotificationTone(val label: String, val title: String) {
-    FRIENDLY("기본", "지금 출발할 시간이에요!"),
-    CONCISE("간결", "출발 시각입니다"),
+    FRIENDLY("기본", "준비를 시작할 시간이에요!"),
+    CONCISE("간결", "준비 시작 시각입니다"),
 }
 
 enum class AlarmDisplayMode(val label: String) {

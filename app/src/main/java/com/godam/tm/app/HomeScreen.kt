@@ -63,7 +63,7 @@ internal fun HomeScreen(
                             MascotImage(kind, MascotPose.IDLE, Modifier.size(76.dp), decorative = true)
                         }
                         Text("다음 일정이 없어요", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("일정을 등록하면 권장 출발 시각을 계산해 드려요.", style = MaterialTheme.typography.bodySmall)
+                        Text("일정을 등록하면 준비 시작과 출발 시각을 계산해 드려요.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             } else if (next.day == today) NextCard(model, next, now, today, lookup,
@@ -171,25 +171,25 @@ private fun NextCard(model: AppModel, next: Occurrence, now: Instant, today: jav
             Surface(shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerLowest) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1.25f)) {
-                        Text("권장 출발 시각", style = MaterialTheme.typography.labelMedium)
+                        Text("준비 시작 시각", style = MaterialTheme.typography.labelMedium)
                         Text(clockFormat.format(prepare.atZone(zone)), style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Bold, color = colors.onPrimaryContainer)
                     }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (departed) "출발 완료 · 도착까지" else "출발까지", style = MaterialTheme.typography.labelMedium)
-                        val target = if (departed) next.arrival(zone) else prepare
-                        Text(if (!departed && !now.isBefore(target)) "지금 출발" else remainingLabel(now, target),
+                        val (label, remaining) = countdown(now, prepare, leave, next.arrival(zone), departed)
+                        Text(label, style = MaterialTheme.typography.labelMedium)
+                        Text(remaining,
                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                 }
             }
-            Text("이동 시작 ${clockFormat.format(leave.atZone(zone))} · ${plan.route.mode.label} ${minutesLabel((plan.estimate.seconds + 59) / 60)}",
+            Text("권장 출발 시각 ${clockFormat.format(leave.atZone(zone))} · ${plan.route.mode.label} ${minutesLabel((plan.estimate.seconds + 59) / 60)}",
                 Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
             plan.estimate.fetchedAt?.let { timestamp ->
                 Text("마지막 조회 " + clockFormat.format(timestamp.atZone(zone)), style = MaterialTheme.typography.bodySmall)
             }
         } else {
-            Text("이동 시간을 입력하면 권장 출발 시각을 볼 수 있어요.", style = MaterialTheme.typography.bodySmall)
+            Text("이동 시간을 입력하면 준비 시작과 출발 시각을 볼 수 있어요.", style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(12.dp))
         }
         if (lookup is DepartureLookupUi.Loading && lookup.scheduleId == schedule.id) {

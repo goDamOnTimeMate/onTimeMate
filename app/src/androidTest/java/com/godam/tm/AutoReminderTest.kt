@@ -12,7 +12,9 @@ import com.godam.tm.data.LocalScheduleServices
 import com.godam.tm.data.ScheduleDatabase
 import com.godam.tm.data.SharedPreferenceStore
 import com.godam.tm.domain.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -20,7 +22,6 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.UUID
 
 class AutoReminderTest {
@@ -52,11 +53,19 @@ class AutoReminderTest {
                 clock.now = first.trigger
                 services.deliver(id, first.token)
                 assertEquals(AlarmPhase.DELIVERED, database.alarms().single().phase)
-                val notice = notifications.activeNotifications.single { it.tag == id }.notification
+                // Android can publish the notification after notify() returns.
+                val notice = withTimeout(5_000) {
+                    var active = notifications.activeNotifications.singleOrNull { it.tag == id }
+                    while (active == null) {
+                        delay(50)
+                        active = notifications.activeNotifications.singleOrNull { it.tag == id }
+                    }
+                    active.notification
+                }
                 assertEquals(mode == AlarmDisplayMode.FULL_SCREEN, notice.fullScreenIntent != null)
                 assertNotNull(notice.contentIntent)
-                assertEquals("지금 출발할 시간이에요!", notice.extras.getString(Notification.EXTRA_TITLE))
-                assertTrue(notice.extras.getString(Notification.EXTRA_TEXT).orEmpty().contains("권장 출발 시각"))
+                assertEquals("준비를 시작할 시간이에요!", notice.extras.getString(Notification.EXTRA_TITLE))
+                assertTrue(notice.extras.getString(Notification.EXTRA_TEXT).orEmpty().contains("준비 시작 08:40 · 권장 출발 08:50"))
                 assertNotNull(notice.bigContentView)
                 assertEquals(listOf("잠금 해제 후 확인", "5분 후 알림", "지금 출발했어요"),
                     notice.actions.map { it.title.toString() })
@@ -80,7 +89,7 @@ class AutoReminderTest {
     }
 
     private class TestClock(var now: Instant) : Clock() {
-        override fun getZone(): ZoneId = ZoneOffset.UTC
+        override fun getZone(): ZoneId = ZoneId.systemDefault()
         override fun instant() = now
         override fun withZone(zone: ZoneId): Clock = Clock.fixed(now, zone)
     }

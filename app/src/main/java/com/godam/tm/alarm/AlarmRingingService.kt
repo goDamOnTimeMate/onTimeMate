@@ -179,7 +179,7 @@ internal class AlarmRingingService : Service() {
     private fun ongoingNotification(alarm: RingingAlarm?): Notification {
         val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("출발 알람 울리는 중")
+            .setContentTitle("준비 알람 울리는 중")
             .setVisibility(Notification.VISIBILITY_SECRET)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

@@ -55,7 +55,7 @@ internal fun RealAlarmCheck() {
 
     OutlinedButton(onClick = {
         runCheck {
-            if (!app.alarmDelivery.access().allowed) return@runCheck "출발 알림과 정확한 알람 권한을 확인해 주세요."
+            if (!app.alarmDelivery.access().allowed) return@runCheck "준비 알림과 정확한 알람 권한을 확인해 주세요."
             val isNew = services.schedules.load().none { it.id == TEST_ALARM_SCHEDULE_ID }
             val trigger = app.clock.instant().plusSeconds(15).truncatedTo(ChronoUnit.SECONDS)
             val schedule = testAlarmSchedule(trigger, app.clock.zone)
@@ -64,7 +64,7 @@ internal fun RealAlarmCheck() {
             val reserved = state.entries.any {
                 it.scheduleId == schedule.id && it.trigger == trigger && it.phase == AlarmPhase.WAITING
             }
-            if (reserved && state.error == null) "약 15초 뒤에 출발 알람이 울려요. 화면을 잠가 확인할 수 있어요."
+            if (reserved && state.error == null) "약 15초 뒤에 준비 알람이 울려요. 화면을 잠가 확인할 수 있어요."
             else state.error ?: "테스트 알람을 예약하지 못했어요."
         }
     }, enabled = !busy) { Text("실제 알람 점검 · 15초") }
@@ -89,6 +89,6 @@ internal fun testAlarmSchedule(trigger: Instant, zone: ZoneId): Schedule {
         else date.plusDays(1) to 0
     val seconds = Duration.between(trigger, arrivalAt(day, start, zone)).seconds
     val route = RouteInput(RoutePlace("테스트 출발지"), RoutePlace("테스트 도착지"), TravelMode.WALK)
-    return Schedule(TEST_ALARM_SCHEDULE_ID, "출발 알람 점검", day, start, start + 1,
+    return Schedule(TEST_ALARM_SCHEDULE_ID, "준비 알람 점검", day, start, start + 1,
         location = route.destination.text, departure = DeparturePlan(route, 0, TravelEstimate(seconds)))
 }

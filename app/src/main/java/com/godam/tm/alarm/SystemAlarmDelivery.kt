@@ -72,27 +72,30 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
         val preferences = settings.now()
         val zone = ZoneId.systemDefault()
         val plan = requireNotNull(schedule.departure)
-        val departureTime = DateTimeFormatter.ofPattern("HH:mm").format(alarm.departure.atZone(zone))
+        val clock = DateTimeFormatter.ofPattern("HH:mm").withZone(zone)
+        val prepare = clock.format(alarm.departure)
+        val leave = clock.format(alarm.departure.plusSeconds(plan.preparationMinutes * 60L))
+        val times = "준비 시작 $prepare · 권장 출발 $leave"
         val fullScreen = preferences.alarmDisplayMode == AlarmDisplayMode.FULL_SCREEN
         val detail = detailIntent(schedule.id, alarm.day)
         val snooze = broadcast(AlarmReceiver.intent(app, AlarmReceiver.SNOOZE, schedule.id, alarm.day, alarm.token), schedule.id)
         val done = broadcast(AlarmReceiver.intent(app, AlarmReceiver.COMPLETE, schedule.id, alarm.day, alarm.token), schedule.id)
         val compact = RemoteViews(app.packageName, R.layout.notification_departure_compact).apply {
             setTextViewText(R.id.departure_title, preferences.notificationTone.title)
-            setTextViewText(R.id.departure_summary, "${schedule.title} · 권장 출발 $departureTime")
+            setTextViewText(R.id.departure_summary, "준비 시작 $prepare · ${schedule.title}")
         }
         val expanded = RemoteViews(app.packageName, R.layout.notification_departure_expanded).apply {
             setTextViewText(R.id.departure_title, preferences.notificationTone.title)
             setTextViewText(R.id.departure_schedule, schedule.title)
             setTextViewText(R.id.departure_location, "목적지 · ${schedule.location.ifBlank { "미입력" }}")
             setTextViewText(R.id.departure_details,
-                "권장 출발 시각 $departureTime · 예상 이동 ${plan.route.mode.label} ${(plan.estimate.seconds + 59) / 60}분")
+                "$times · 예상 이동 ${plan.route.mode.label} ${(plan.estimate.seconds + 59) / 60}분")
             setTextViewText(R.id.departure_preparation, "준비물 · ${preparation.label}")
         }
         val notification = Notification.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(preferences.notificationTone.title)
-            .setContentText("${schedule.title} · 권장 출발 시각 $departureTime")
+            .setContentText("${schedule.title} · $times")
             .setStyle(Notification.DecoratedCustomViewStyle())
             .setCustomContentView(compact)
             .setCustomBigContentView(expanded)
@@ -146,7 +149,7 @@ class SystemAlarmDelivery(context: Context, private val settings: SharedPreferen
     private fun requestCode(scheduleId: String, action: String) = 31 * scheduleId.hashCode() + action.hashCode()
 
     private fun createChannel() {
-        val channel = NotificationChannel(CHANNEL, "출발 알림", NotificationManager.IMPORTANCE_HIGH).apply {
+        val channel = NotificationChannel(CHANNEL, "준비 알림", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "준비를 시작하고 출발할 시각을 알려 줘요."
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             enableVibration(true)
