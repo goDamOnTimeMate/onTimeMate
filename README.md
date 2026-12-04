@@ -40,6 +40,16 @@ onTimeMate는 일정의 **약속 시각**, **이동 시간**, **준비 시간**�
 
 ## 앱 화면
 
+<details>
+  <summary>화면별 기능 소개 카드</summary>
+
+  <img src="docs/assets/readme/card-home.png" width="32%" alt="오늘의 일정" />
+  <img src="docs/assets/readme/card-calendar.png" width="32%" alt="일정 관리" />
+  <img src="docs/assets/readme/card-departure-plan.png" width="32%" alt="준비부터 도착까지의 출발 계획" />
+  <img src="docs/assets/readme/card-alarm.png" width="32%" alt="출발 시간 알림" />
+  <img src="docs/assets/readme/card-checklist.png" width="32%" alt="준비물 체크" />
+</details>
+
 | 홈 | 캘린더 | 출발 정보 |
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/readme/01_home.png" width="230" alt="오늘 일정과 권장 출발 시각을 보여 주는 홈 화면" /> | <img src="docs/screenshots/readme/02_calendar.png" width="230" alt="날짜별 일정을 확인하는 캘린더 화면" /> | <img src="docs/screenshots/readme/03_departure_info.png" width="230" alt="준비 시작과 출발 시각을 보여 주는 일정 상세 화면" /> |
@@ -126,6 +136,14 @@ GitHub Actions에서는 Debug·Release 빌드, JVM 단위 테스트, Lint, Andro
 - [TMAP 연동 및 데모](docs/tmap-demo.md)
 - [기능 검증 기록](docs/validation/team-ui/README.md)
 - [건의사항 서버 설정](server/suggestions/README.md)
+
+<details>
+  <summary>홍보 이미지</summary>
+
+  <img src="docs/assets/readme/presentation-cover.png" width="100%" alt="onTimeMate 발표 표지" />
+  <img src="docs/assets/readme/poster-home.png" width="48%" alt="홈 화면 홍보 포스터" />
+  <img src="docs/assets/readme/poster-checklist.png" width="48%" alt="준비물 체크 홍보 포스터" />
+</details>
 
 ---
 
