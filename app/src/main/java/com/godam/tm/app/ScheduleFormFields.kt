@@ -82,7 +82,7 @@ internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, model: 
 
     Label("어디로 가나요?")
     PlaceField(form.place.text, "도착 장소 검색", enabled, open = { searching = "place" }) { edit(form.copy(place = form.place.copy(text = ""))) }
-    PlaceField(form.origin.text, "출발지 (비우면 현재 위치)", enabled, open = { searching = "origin" }) {
+    PlaceField(form.origin.text, "출발지", enabled, open = { searching = "origin" }) {
         edit(form.copy(origin = form.origin.copy(text = "", point = null)))
     }
 
