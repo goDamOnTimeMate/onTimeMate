@@ -1,42 +1,96 @@
-# onTimeMate
+<p align="center">
+  <img src="docs/assets/readme/hero.png" width="100%" alt="onTimeMate — 너의 타임 메이트" />
+</p>
 
-> 도착해야 할 시각에서 역산해, 준비를 시작할 때 알려주는 대학생 일정 메이트
+<p align="center">
+  <strong>일정부터 출발 준비까지, 함께 챙기는 하루</strong><br />
+  약속 시간에 맞춰 준비 시작 시각과 출발 시각을 알려 주는 Android 일정 메이트
+</p>
 
-onTimeMate는 수업, 아르바이트, 약속의 **도착 시각·이동 시간·준비 시간**을 바탕으로 출발 계획을 만드는 Android 앱입니다. 일정을 등록하면 언제 준비를 시작하고 출발해야 하는지 보여 줍니다. 준비 시작 시각에는 알람을 보내고, 사용자는 준비물을 확인하거나 출발 완료를 기록할 수 있습니다.
+<p align="center">
+  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white" alt="Android" />
+  <img src="https://img.shields.io/badge/Kotlin-2.2.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.2.21" />
+  <img src="https://img.shields.io/badge/Jetpack-Compose-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
+  <img src="https://img.shields.io/badge/minSdk-26-008D43" alt="minSdk 26" />
+</p>
 
-**기존 제출본** · 2026년 12월 2일 · 앱 기능 커밋 [`75e2779`](https://github.com/goDamOnTimeMate/onTimeMate/commit/75e2779)
+## onTimeMate
 
-## 주요 기능
+onTimeMate는 일정의 **약속 시각**, **이동 시간**, **준비 시간**을 한 흐름으로 연결합니다. 일정을 등록하면 언제 준비를 시작하고 출발해야 하는지 계산하고, 필요한 준비물을 확인한 뒤 제시간에 나갈 수 있도록 알림을 제공합니다.
 
-| 화면 | 할 수 있는 일 |
-|---|---|
-| **홈** | 다음 일정의 권장 시각, 남은 시간, 준비물 진행 상태를 확인합니다. 준비물이 등록된 다음 일정에는 메이트가 남은 개수나 완료 상태를 성격별 말풍선으로 알려 줍니다. |
-| **캘린더** | 월별로 일정을 보고 연·월 선택으로 원하는 달로 이동합니다. 날짜 칸에는 최대 3개의 색 표시가 나오며, 날짜를 누르면 아래에서 일정 목록을 확인할 수 있습니다. 오른쪽 위 톱니바퀴로 설정을 열고, 하단에서 선택한 메이트의 인사를 볼 수 있습니다. |
-| **일정 등록·상세** | 하단 **＋** 버튼에서 한 번만 또는 매주 반복되는 일정을 등록합니다. 상세에서는 준비 시작 → 출발 → 도착 계획을 확인하고, 준비물과 일정 정보를 수정할 수 있습니다. 반복 일정은 특정 날짜만 제외하거나 전체를 삭제할 수 있습니다. |
-| **자주 쓰는 항목** | 일정 등록·수정 화면에서 **현재 입력 저장**으로 경로만, 또는 이름·시간·반복까지 저장합니다. **자주 쓰는 항목**에서 골라 적용하거나 삭제합니다. 이동 시간은 저장하지 않으므로 적용한 뒤 다시 입력하거나 조회해야 합니다. |
-| **일정 색상** | **일정 상세 → 일정 색상**에서 자동·초록·파랑·보라·분홍·노랑을 지정합니다. 월간 표시와 날짜별 목록에 같은 색이 적용되며, 반복 일정은 모든 회차에 색을 공유합니다. 기존 일정은 자동 색상으로 시작합니다. |
-| **출발 알람** | 전체 화면 알람과 잠금화면 알림 카드 중 하나를 선택할 수 있습니다. 전체 화면은 선택한 메이트의 준비 포즈와 말풍선을 보여 주며, 준비물 확인, 5분 뒤 다시 알림, 출발 완료를 지원합니다. |
-| **준비물·할 일** | 일정별 준비물을 확인하고, 할 일을 날짜와 완료 여부로 필터링합니다. 할 일의 기한을 바꾸거나 일정을 연결할 수 있습니다. |
-| **마이·설정** | 최초 실행 시 타원형 캐러셀에서 동그라미·세모·네모를 선택하고, 마이에서 변경합니다. 앱 테마는 시스템 설정 따르기·라이트·다크 중 고를 수 있습니다. 기본 출발지, 이동수단, 준비시간, 알림과 캘린더 주 시작 요일도 설정할 수 있습니다. |
-| **건의사항** | 기기에 초안을 저장합니다. HTTPS 접수 서버를 설정한 빌드에서 앱으로 제출할 수 있습니다. [접수 서버 설정](server/suggestions/README.md) |
+## 핵심 기능
 
-### 앱 화면
+| 기능 | 설명 |
+| --- | --- |
+| **오늘의 일정** | 오늘 해야 할 일과 다음 일정의 준비·출발 정보를 한눈에 확인합니다. |
+| **캘린더** | 날짜별 일정을 월간 캘린더에서 확인하고 관리합니다. |
+| **출발 시간 알림** | 준비 시간과 이동 시간을 반영해 출발해야 할 시각을 안내합니다. |
+| **준비물 체크** | 일정마다 필요한 준비물을 등록하고 완료 여부를 확인합니다. |
 
-삼성 SM-G991N 실기기에서 예시 일정으로 촬영한 화면입니다. 출발 시각 계산에는 이동 시간을 직접 입력했습니다. [이전 팀 UI 검증 기록](docs/validation/team-ui/README.md)
+<p align="center">
+  <img src="docs/assets/readme/features.png" width="760" alt="오늘의 일정, 일정 관리, 출발 시간 알림, 준비물 체크 기능 소개" />
+</p>
+
+<details>
+  <summary><strong>기능 소개 크게 보기</strong></summary>
+  <br />
+  <img src="docs/assets/readme/features-home-calendar.png" width="100%" alt="오늘의 일정과 캘린더 기능 소개" />
+  <img src="docs/assets/readme/features-alarm-checklist.png" width="100%" alt="출발 시간 알림과 준비물 체크 기능 소개" />
+</details>
+
+## 앱 화면
 
 | 홈 | 캘린더 | 출발 정보 |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/readme/01_home.png" width="220" alt="오늘 일정과 권장 출발 시각이 보이는 홈"> | <img src="docs/screenshots/readme/02_calendar.png" width="220" alt="12월 달력과 선택한 날짜의 일정 목록"> | <img src="docs/screenshots/readme/03_departure_info.png" width="220" alt="준비 시작, 출발, 도착 시각이 표시된 일정 상세"> |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/readme/01_home.png" width="230" alt="오늘 일정과 권장 출발 시각을 보여 주는 홈 화면" /> | <img src="docs/screenshots/readme/02_calendar.png" width="230" alt="날짜별 일정을 확인하는 캘린더 화면" /> | <img src="docs/screenshots/readme/03_departure_info.png" width="230" alt="준비 시작과 출발 시각을 보여 주는 일정 상세 화면" /> |
 
-| 준비물 | 스플래시 | 알림 수신 후 출발 확인 |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/readme/04_checklist.png" width="220" alt="완료 및 미완료 준비물이 표시된 체크리스트"> | <img src="docs/screenshots/readme/05_splash.png" width="220" alt="초록색 배경 위 회중시계와 OTM 로고가 보이는 시작 화면"> | <img src="docs/screenshots/readme/06_departure_notification.png" width="220" alt="실제 출발 알림으로 열린 출발 확인 화면"> |
+| 준비물 | 스플래시 | 출발 알림 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/readme/04_checklist.png" width="230" alt="일정별 준비물 체크리스트 화면" /> | <img src="docs/screenshots/readme/05_splash.png" width="230" alt="onTimeMate 스플래시 화면" /> | <img src="docs/screenshots/readme/06_departure_notification.png" width="230" alt="출발 시각을 알리는 전체 화면 알림" /> |
 
-## 실행 방법
+## 주요 동작
 
-- Android Studio에서 저장소를 열고 `app`의 `debug` 변형을 실행합니다.
-- Android SDK 36과 JDK 17 또는 21이 필요합니다. 최소 지원 버전은 Android 8.0(API 26)입니다.
-- Windows 터미널에서는 다음 명령으로 빌드하고 연결된 Android 기기에 설치할 수 있습니다. USB 디버깅을 켜고 기기에서 연결을 허용하세요.
+1. 앱을 처음 실행해 메이트와 테마를 선택하고 알림 권한을 설정합니다.
+2. 일정 이름, 약속 시각, 출발지·목적지, 준비 시간과 준비물을 등록합니다.
+3. 홈에서 다음 일정까지 남은 시간과 준비 진행 상태를 확인합니다.
+4. 준비 시작 또는 출발 시각이 되면 알림을 받고 준비물을 점검합니다.
+5. 캘린더에서 날짜별 일정과 반복 일정을 관리합니다.
+
+즐겨찾는 일정은 프리셋으로 저장해 다시 사용할 수 있으며, 일정별 색상과 반복 요일도 지정할 수 있습니다.
+
+## 기술 구성
+
+| 영역 | 기술 |
+| --- | --- |
+| Language | Kotlin 2.2.21, Java 17 |
+| UI | Jetpack Compose, Material 3 |
+| Architecture | ViewModel, Coroutines, 도메인·데이터·UI 계층 분리 |
+| Storage | SQLite, SharedPreferences |
+| Notification | AlarmManager, Notification Channel, 전체 화면 출발 알림 |
+| Network | Android Geocoder, 선택형 TMAP HTTPS 릴레이 |
+| Build | Android Gradle Plugin 8.13.1, Gradle 8.14.3 |
+| Android | compileSdk 36, targetSdk 36, minSdk 26 |
+
+```text
+app/src/main/java/com/godam/tm/
+├─ app/       화면, 내비게이션, 일정 등록·상세 UI
+├─ alarm/     알림 예약·전달·전체 화면 표시
+├─ data/      로컬 저장소, 장소 검색, 서버 연결
+├─ domain/    일정, 출발 시각, 준비물, 알림 규칙
+└─ ui/        공통 테마와 일정 UI 구성 요소
+```
+
+## 시작하기
+
+### 요구 사항
+
+- Android Studio 및 Android SDK 36
+- JDK 17 이상
+- Android 8.0(API 26) 이상 기기 또는 에뮬레이터
+
+### 빌드 및 설치
+
+저장소를 Android Studio에서 연 뒤 `app`의 `debug` 변형을 실행하거나, Windows PowerShell에서 다음 명령을 사용합니다.
 
 ```powershell
 .\gradlew.bat :app:assembleDebug
@@ -44,60 +98,19 @@ adb devices
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-### 이동 시간 조회
+### TMAP 이동 시간 조회(선택)
 
-중계 서버 주소 없이도 **이동 시간 직접 입력**과, 출발지·도착지 좌표가 준비된 경우 **직선거리 기반 추정**을 사용할 수 있습니다. 장소 검색은 기기의 Android Geocoder를 사용합니다. TMAP 조회는 인터넷과 HTTPS 중계 서버가 필요하며, API 키는 서버 Secret에 보관합니다.
+릴레이 주소를 지정하지 않으면 이동 시간을 직접 입력하거나 좌표 기반 추정값을 사용할 수 있습니다. TMAP 연동이 필요하면 릴레이를 배포한 뒤 HTTPS 주소를 빌드 속성으로 전달합니다. API 키는 앱이 아닌 서버의 Secret으로 보관합니다.
 
 ```powershell
-$relayUrl = 'https://<Worker 이름>.<계정 하위 도메인>.workers.dev'
+$relayUrl = 'https://<worker-name>.<account-subdomain>.workers.dev'
 Invoke-RestMethod "$relayUrl/health"
 .\gradlew.bat :app:assembleDebug "-PtmRelayUrl=$relayUrl"
 ```
 
-[TMAP 시연 연결 가이드](docs/tmap-demo.md) · [팀원 첫 실행 체크리스트](docs/team-start.md)
+자세한 내용은 [TMAP 시연 연결 가이드](docs/tmap-demo.md)와 [팀 실행 체크리스트](docs/team-start.md)를 참고하세요.
 
-## 시연 순서
-
-1. **메이트 선택** — 좌우로 넘겨 메이트를 고르고 **이 메이트와 시작하기**를 누릅니다. 처음 실행할 때 알림, 정확한 알람, 전체 화면 알람 권한을 안내합니다.
-2. **일정 등록** — 하단 **＋**에서 도착 시각, 이동 시간, 준비 시간과 준비물을 입력하고 저장합니다. 홈의 다음 일정 카드에서 준비물을 체크해 말풍선이 어떻게 바뀌는지 확인합니다.
-3. **캘린더 색상** — 일정 상세에서 색을 지정한 뒤 달력의 색 표시와 날짜별 목록을 확인합니다. 아래로 스크롤하면 선택한 메이트가 인사합니다.
-4. **테마 변경** — **마이 → 설정 → 화면 설정 → 앱 테마**에서 라이트와 다크를 전환합니다.
-5. **잠금화면 알람** — 디버그 앱에서 전체 화면 모드와 알람 권한을 확인한 다음 **마이 → 실행 권한 → 실제 알람 점검 · 15초**를 누르고 화면을 잠급니다. 전체 화면 알람의 표시는 Android 권한과 기기 알림 설정의 영향을 받습니다. 시연이 끝나면 같은 메뉴의 **테스트 일정 지우기**를 누릅니다.
-
-### 앱 사용법 튜토리얼
-
-메이트 선택과 권한 안내가 끝나면, 각 기능을 처음 사용할 때 화면에서 따라 할 수 있는 안내가 나옵니다.
-
-- **홈**에서 하단 **＋**를 눌러 일정 등록을 엽니다.
-- **캘린더**에서 설정, **오늘로** 버튼, 연·월 이동, 요일별 반복 일정 등록과 날짜별 일정 확인을 따라 합니다.
-- **일정 등록**에서 이름, 날짜와 도착 시각, 반복 요일, 준비·이동 시간, 저장 버튼을 차례로 확인합니다.
-- **할 일**에서 **날짜 및 시간 선택**과 **할 일 추가**를 선택한 뒤, 안내 화면에서 **할 일 이름**을 눌러 키보드로 입력합니다. **추가**를 누르면 방금 등록한 항목을 완료 체크하는 안내로 이어집니다.
-
-안내를 건너뛰었거나 다시 보고 싶으면 **마이 → 도움말 → 사용법 다시 보기**에서 기능을 선택할 수 있습니다.
-
-## 기술 구성과 저장 방식
-
-| 영역 | 구성 |
-|---|---|
-| Android | Kotlin 2.2.21, Jetpack Compose, Material 3, ViewModel, Coroutines |
-| 빌드 | Android Gradle Plugin 8.13.1, Gradle Wrapper 8.14.3 |
-| 기기 저장 | SQLite에 일정·색상·준비물·할 일을 저장하고, SharedPreferences에 테마·메이트·앱 설정을 저장합니다. 일정 색상은 DB 버전 8에서 추가됐습니다. |
-| 알람 | AlarmManager와 Android 알림 채널을 사용합니다. 알람 표시 방식과 권한 상태에 따라 잠금화면에 표시합니다. |
-| 네트워크 | Geocoder 장소 검색, 선택적 TMAP HTTPS 중계, 선택적 건의사항 접수 서버 |
-
-```text
-app/src/main/java/com/godam/tm/
-├── app/      홈·캘린더·일정 등록/상세·할 일·마이·메이트·설정
-├── alarm/    알람 예약·전달·잠금화면 표시
-├── data/     SQLite·SharedPreferences·장소 검색·서버 연결
-├── domain/   일정·출발 시각·준비물·알람 규칙
-└── ui/       공통 테마와 일정 화면 구성 요소
-app/src/debug/     모의 데이터 화면과 실기기 알람 점검
-app/src/test/     JVM 단위 테스트
-app/src/androidTest/  Android 계측 테스트
-```
-
-## 검증과 제출 범위
+## 테스트
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest
@@ -105,23 +118,17 @@ app/src/androidTest/  Android 계측 테스트
 .\gradlew.bat :app:connectedDebugAndroidTest
 ```
 
-| 확인 항목 | 결과 |
-|---|---|
-| 메이트 선택과 테마 | 갤럭시 S21에서 캐러셀 양방향 순환, 변경 취소·적용, 앱 재실행 후 선택 유지와 테마 전환을 확인했습니다. [PR #14](https://github.com/goDamOnTimeMate/onTimeMate/pull/14) |
-| 잠금화면 알람 | 방해 금지가 꺼진 갤럭시 S21에서 15초 테스트 알람으로 잠금 해제 없이 전체 화면이 열리고, 선택한 메이트와 말풍선·출발 정보가 표시됨을 확인했습니다. [PR #15](https://github.com/goDamOnTimeMate/onTimeMate/pull/15) |
-| 캘린더와 일정 저장 | 갤럭시 S21에서 설정 바로가기와 상세의 색상 버튼을 확인했습니다. 색상 저장·DB 재오픈·자동 복귀·이전 DB 마이그레이션을 포함한 계측 테스트 14개가 통과했습니다. 월간 색상 반영의 실기기 시각 확인은 이번 검증 범위에 포함되지 않았습니다. [PR #16](https://github.com/goDamOnTimeMate/onTimeMate/pull/16) |
-| 이전 검증 기록 | 별도 검증 빌드에서 일정 100건을 사용한 캘린더 동작과 성능을 기록했습니다. [Galaxy A25 일정 100건 검증](docs/validation/calendar100.md) |
-| 로컬 JVM 테스트 | 일부 Windows 환경에서 Gradle 테스트 실행기가 클래스 로딩 단계에서 `ClassNotFoundException`으로 종료됐습니다. [GitHub Actions 실행 기록](https://github.com/goDamOnTimeMate/onTimeMate/actions) |
+GitHub Actions에서는 Debug·Release 빌드, JVM 단위 테스트, Lint, Android 테스트 APK 생성을 확인합니다. 캘린더 100개 일정 검증 기록은 [검증 문서](docs/validation/calendar100.md)에서 볼 수 있습니다.
 
-**후속 범위** · TMAP 중계 연동 전체 흐름의 실기기 재검증, 학교 LMS 연동은 제출본의 완료 범위에 포함되지 않습니다.
+## 프로젝트 문서
 
-## 팀 역할
+- [프로젝트 초기 구조와 개발 과정](docs/m1-skeleton.md)
+- [TMAP 연동 및 데모](docs/tmap-demo.md)
+- [기능 검증 기록](docs/validation/team-ui/README.md)
+- [건의사항 서버 설정](server/suggestions/README.md)
 
-| 역할 | 담당 |
-|---|---|
-| A | 일정 저장·캘린더·화면 통합 |
-| B | 출발 시각 계산·이동 시간 |
-| C | 알림·권한·설정 |
-| D | 홈·준비물·할 일·건의 |
+---
 
-[프로젝트 초기 구조와 개발 과정](docs/m1-skeleton.md)
+<p align="center">
+  <strong>onTimeMate</strong> · 너의 타임 메이트
+</p>
