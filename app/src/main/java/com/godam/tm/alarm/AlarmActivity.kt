@@ -45,7 +45,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * 출발 알림을 눌렀거나 잠금화면에서 전체 화면으로 뜨는 화면.
+ * 준비 알림을 눌렀거나 잠금화면에서 전체 화면으로 뜨는 화면.
  * 다시 알림 / 출발 완료를 고르고, 아래에서 준비물을 바로 체크할 수 있다.
  */
 class AlarmActivity : ComponentActivity() {
@@ -150,7 +150,7 @@ private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, close: () -
             }
             val occurrence = Occurrence(schedule, day)
             Panel(color = colors.primaryContainer) {
-                Text("onTimeMate · 출발 알람", style = MaterialTheme.typography.labelLarge,
+                Text("onTimeMate · 준비 알람", style = MaterialTheme.typography.labelLarge,
                     color = colors.onPrimaryContainer)
                 Spacer(Modifier.height(8.dp))
                 val mascot = prefs.mascot
@@ -168,13 +168,13 @@ private fun AlarmScreen(model: AppModel, id: String, day: LocalDate, close: () -
                 Surface(color = colors.surfaceContainerLowest, shape = MaterialTheme.shapes.medium) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         occurrence.prepareAt(zone)?.let {
-                            Text("권장 출발 시각", style = MaterialTheme.typography.labelLarge,
+                            Text("준비 시작 시각", style = MaterialTheme.typography.labelLarge,
                                 color = colors.onSurfaceVariant)
                             Text(clock.format(it.atZone(zone)), style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold, color = colors.primary)
                         }
                         Text("${timeLabel(occurrence.time.startMinute)}까지 ${schedule.location.ifBlank { "도착" }}")
-                        occurrence.leaveAt(zone)?.let { Text("${clock.format(it.atZone(zone))} 출발") }
+                        occurrence.leaveAt(zone)?.let { Text("권장 출발 시각 ${clock.format(it.atZone(zone))}") }
                         val summary = if (model.preparationError) "준비물 상태 확인 필요" else model.preparations.summary(id, day).label
                         val travel = schedule.departure?.let { "예상 이동 ${minutesLabel((it.estimate.seconds + 59) / 60)} · " }.orEmpty()
                         Text(travel + summary, style = MaterialTheme.typography.bodySmall)

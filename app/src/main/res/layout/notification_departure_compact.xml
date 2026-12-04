@@ -9,7 +9,7 @@
         style="@style/TextAppearance.Compat.Notification.Title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="지금 출발할 시간이에요!"
+        android:text="준비를 시작할 시간이에요!"
         android:textStyle="bold"
         android:textSize="16sp"
         android:maxLines="1" />

@@ -19,9 +19,15 @@ import java.time.format.DateTimeFormatter
 @Composable
 internal fun DepartureSummary(plan: DeparturePlan, day: LocalDate, startMinute: Int) {
     val zone = ZoneId.systemDefault()
-    val departure = departureAt(day, startMinute, zone, plan).atZone(zone)
-    val format = if (departure.toLocalDate() == day) "HH:mm" else "yyyy-MM-dd HH:mm"
-    Text("권장 출발 " + departure.format(DateTimeFormatter.ofPattern(format)))
+    val prepare = departureAt(day, startMinute, zone, plan)
+    val leave = arrivalAt(day, startMinute, zone).minusSeconds(plan.estimate.seconds)
+    fun display(time: Instant): String {
+        val local = time.atZone(zone)
+        val format = if (local.toLocalDate() == day) "HH:mm" else "yyyy-MM-dd HH:mm"
+        return local.format(DateTimeFormatter.ofPattern(format))
+    }
+    Text("준비 시작 " + display(prepare))
+    Text("권장 출발 " + display(leave))
 }
 
 @Composable

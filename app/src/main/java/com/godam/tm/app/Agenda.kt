@@ -13,10 +13,19 @@ import kotlin.math.*
 internal data class Occurrence(val schedule: Schedule, val day: LocalDate) {
     val time = schedule.timeOn(day)
     fun arrival(zone: ZoneId): Instant = arrivalAt(day, time.startMinute, zone)
-    /** 준비를 시작해야 하는 시각. 출발 알림도 이때 울린다. */
+    /** 준비를 시작해야 하는 시각. 준비 알림도 이때 울린다. */
     fun prepareAt(zone: ZoneId): Instant? = schedule.departure?.let { departureAt(day, time.startMinute, zone, it) }
     /** 집을 나서야 하는 시각 (도착 - 이동 시간). */
     fun leaveAt(zone: ZoneId): Instant? = schedule.departure?.let { arrival(zone).minusSeconds(it.estimate.seconds) }
+}
+
+internal fun countdown(
+    now: Instant, prepare: Instant, leave: Instant, arrival: Instant, departed: Boolean,
+): Pair<String, String> = when {
+    departed -> "출발 완료 · 도착까지" to remainingLabel(now, arrival)
+    now < prepare -> "준비 시작까지" to remainingLabel(now, prepare)
+    now < leave -> "권장 출발까지" to remainingLabel(now, leave)
+    else -> "출발 안내" to "지금 출발"
 }
 
 internal fun List<Schedule>.on(day: LocalDate): List<Occurrence> =

@@ -32,7 +32,7 @@ class NotificationDetailTest {
 
     @Test fun coldLinkShowsTheOccurrenceAndReturnsHomeAcrossRecreation() = withSeries { row ->
         ActivityScenario.launch<LocalScheduleActivity>(link(row.id, day)).use { activity ->
-            seen("$day   09:30 – 11:00"); seen("권장 출발 08:40")
+            seen("$day   09:30 – 11:00"); seen("준비 시작 08:40")
             activity.recreate()
             seen(row.title); tap("홈으로"); seen("홈")
             activity.recreate()

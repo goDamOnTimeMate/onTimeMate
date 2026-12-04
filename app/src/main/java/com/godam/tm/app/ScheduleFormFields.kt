@@ -149,7 +149,7 @@ internal fun ScheduleFormFields(form: ScheduleForm, places: PlaceSearch, model: 
     Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { edit(form.copy(alertEnabled = !form.alertEnabled)) },
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("출발 알림 받기")
+            Text("준비 알림 받기")
             Text(if (form.travelMinutes.isBlank()) "이동 시간을 넣어야 알림이 울려요" else "준비 시작 시각에 알려 드려요",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

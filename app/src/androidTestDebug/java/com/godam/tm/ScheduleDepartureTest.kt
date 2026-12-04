@@ -31,14 +31,17 @@ class ScheduleDepartureTest {
             type("출발지", "집"); type("목적지", "학교")
             type("이동 시간 (분)", "30"); type("준비 시간 (분)", "15")
             ui.onNodeWithText("적용").performClick()
-            see("권장 출발 08:15")
+            see("준비 시작 08:15")
+            see("권장 출발 08:30")
             it.recreate()
-            see("권장 출발 08:15")
+            see("준비 시작 08:15")
+            see("권장 출발 08:30")
             tap("일정 저장"); see("09:00  $title")
         }
         launch().use {
             see("09:00  $title"); tap("09:00  $title")
-            see("권장 출발 08:15")
+            see("준비 시작 08:15")
+            see("권장 출발 08:30")
             tap("일정 삭제"); ui.onNodeWithText("삭제").performClick()
         }
     }

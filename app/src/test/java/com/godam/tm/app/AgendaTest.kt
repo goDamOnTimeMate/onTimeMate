@@ -59,6 +59,23 @@ class AgendaTest {
         assertEquals(at(selected.plusWeeks(1), 9), rows.on(selected.plusWeeks(1)).single().arrival(zone))
     }
 
+    @Test fun countdownSwitchesAtPreparationDepartureAndCompletion() {
+        val prepare = at(friday, 13, 10)
+        val leave = at(friday, 13, 30)
+        val arrival = at(friday, 14)
+        fun display(now: Instant, departed: Boolean = false) = countdown(now, prepare, leave, arrival, departed)
+
+        assertEquals("준비 시작까지" to "10분", display(at(friday, 13)))
+        assertEquals("권장 출발까지" to "20분", display(prepare))
+        assertEquals("출발 안내" to "지금 출발", display(leave))
+        assertEquals("출발 완료 · 도착까지" to "35분", display(at(friday, 13, 25), departed = true))
+    }
+
+    @Test fun zeroPreparationGoesDirectlyToDeparture() {
+        val leave = at(friday, 13, 30)
+        assertEquals("출발 안내" to "지금 출발", countdown(leave, leave, leave, at(friday, 14), false))
+    }
+
     @Test fun dayLabelsUseRelativeWordsNearToday() {
         assertEquals("오늘", dayLabel(friday, friday))
         assertEquals("내일", dayLabel(friday.plusDays(1), friday))

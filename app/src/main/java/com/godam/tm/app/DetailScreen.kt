@@ -235,7 +235,7 @@ private fun AlarmStatus(model: AppModel, schedule: Schedule, day: LocalDate, nav
         !alerts.access.allowed -> "알림 권한이 꺼져 있어서 울리지 않아요." to MaterialTheme.colorScheme.error
         entry?.phase == AlarmPhase.DEPARTED -> "출발 완료로 기록했어요." to MaterialTheme.colorScheme.tertiary
         entry?.phase == AlarmPhase.MISSED -> "알림 시각이 지났어요." to MaterialTheme.colorScheme.onSurfaceVariant
-        entry?.phase == AlarmPhase.DELIVERED -> "지금 출발 알림이 와 있어요." to MaterialTheme.colorScheme.primary
+        entry?.phase == AlarmPhase.DELIVERED -> "지금 준비 알림이 와 있어요." to MaterialTheme.colorScheme.primary
         entry != null && entry.snoozed -> "${hhmm.format(entry.trigger.atZone(zone))}에 다시 알려 드려요." to MaterialTheme.colorScheme.primary
         entry != null -> "${hhmm.format(entry.trigger.atZone(zone))}에 준비 알림이 울려요." to MaterialTheme.colorScheme.primary
         else -> "이 날짜의 알림은 아직 예약 전이에요. 앞 회차가 끝나면 예약돼요." to MaterialTheme.colorScheme.onSurfaceVariant

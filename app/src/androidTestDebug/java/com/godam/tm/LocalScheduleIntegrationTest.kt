@@ -35,9 +35,11 @@ class LocalScheduleIntegrationTest {
                 runBlocking { store.save(row, true) }
                 val entry = "09:30  ${row.title}"
                 seen(entry); ui.onNodeWithText(entry).performScrollTo().performClick()
-                seen("권장 출발 08:40")
-                runBlocking { assertNotNull(store.refresh(row, TravelEstimate(600))) }
+                seen("준비 시작 08:40")
                 seen("권장 출발 09:00")
+                runBlocking { assertNotNull(store.refresh(row, TravelEstimate(600))) }
+                seen("준비 시작 09:00")
+                seen("권장 출발 09:20")
                 val edited = app.localSchedules.scheduleRows.value.single { it.id == id }.copy(title = "변경-$id")
                 runBlocking { store.save(edited, false) }
                 seen(edited.title)

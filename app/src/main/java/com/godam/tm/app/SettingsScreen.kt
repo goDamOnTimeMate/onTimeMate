@@ -52,7 +52,7 @@ internal fun SettingsScreen(model: AppModel, nav: Navigator, guideBack: () -> Un
             }
             Group("알림") {
                 MenuRow(Icons.Filled.Lock, "알람 표시 방식", prefs.alarmDisplayMode.label) { choosing = "alarmDisplay" }
-                MenuRow(Icons.Filled.Notifications, "출발 알림", trailing = {
+                MenuRow(Icons.Filled.Notifications, "준비 알림", trailing = {
                     Switch(prefs.alertsEnabled, { on -> model.updatePrefs { it.copy(alertsEnabled = on) } })
                 }) { model.updatePrefs { it.copy(alertsEnabled = !it.alertsEnabled) } }
                 MenuRow(Icons.Filled.Notifications, "연속 울림", "알람음 또는 진동을 최대 10분간 반복해요.", trailing = {
